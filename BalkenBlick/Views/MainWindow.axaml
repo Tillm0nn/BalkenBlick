@@ -19,10 +19,10 @@
     <DockPanel>
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="Datei">
-                <MenuItem Header="Neu" Command="{Binding NewCommand}" />
-                <MenuItem Header="Öffnen" Command="{Binding OpenCommand}" />
-                <MenuItem Header="Speichern" Command="{Binding SaveCommand}" />
-                <MenuItem Header="Beenden" Command="{Binding ExitCommand}" />
+                <MenuItem Header="Neu" Command="{Binding NewFileCommand}" />
+                <MenuItem Header="Öffnen" Command="{Binding OpenFileCommand}" />
+                <MenuItem Header="Speichern" Command="{Binding SaveFileCommand}" />
+                <MenuItem Header="Beenden" Command="{Binding ExitApplicationCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
                 <MenuItem Header="Kamera auswählen..." Command="{Binding OpenCameraSelectorCommand}" />
