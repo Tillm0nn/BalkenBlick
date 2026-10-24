@@ -3,27 +3,27 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:vm="using:BalkenBlick.ViewModels"
+        x:DataType="vm:CameraSelectorViewModel"
         x:Class="BalkenBlick.Views.CameraSelectorWindow"
         Title="CameraSelectorWindow"
         Width="400" Height="250"
         WindowStartupLocation="CenterOwner">
 
     <StackPanel Margin="20" Spacing="15">
-        <TextBlock Text="Bitte wähle eine Kamera aus:" FontWeight="Bold"/>
+        <StackPanel>
+            <TextBlock Text="Kamera auswählen:" FontWeight="Bold"/>
 
-        <!-- Liste der Kameras -->
-        <ListBox x:Name="CameraListBox" Height="100">
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding}" />
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
+            <!-- Das Dropdown-Menü -->
+            <ComboBox ItemsSource="{Binding AvailableCameras}"
+                SelectedItem="{Binding SelectedCamera}"
+                Width="300" />
+        </StackPanel>
+        
         <!-- Buttons -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-            <Button Content="Abbrechen" Click="Cancel_Click"/>
-            <Button Content="Auswählen" Click="Select_Click" Classes="accent"/>
+            <Button Content="Abbrechen" Command="{Binding CancelCommand}"/>
+            <Button Content="Auswählen" Command="{Binding SelectCommand}"/>
         </StackPanel>
     </StackPanel>
 </Window>

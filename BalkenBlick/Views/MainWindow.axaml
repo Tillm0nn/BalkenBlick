@@ -15,9 +15,10 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <!-- Menüleiste oben -->
+    
     <DockPanel>
-        <Menu DockPanel.Dock="Top">
+        <!-- Menüleiste oben -->
+        <Menu DockPanel.Dock="Top" Background="LightGray">
             <MenuItem Header="Datei">
                 <MenuItem Header="Neu" Command="{Binding NewFileCommand}" />
                 <MenuItem Header="Öffnen" Command="{Binding OpenFileCommand}" />
@@ -30,8 +31,51 @@
             </MenuItem>
         </Menu>
 
-        <TextBox Text="{Binding Greeting}"
+        <!-- Application main, none attriube = fill -->
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Background="LightPink">
+                <TextBlock Text="{Binding ActiveCamera}" />
+            </StackPanel>
+            
+            <Border DockPanel.Dock="Right" Width="250" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Athleten" FontWeight="Bold" />
+                    <DataGrid x:Name="AthletesGrid"
+                        Height="40"
+                        IsReadOnly="False"
+                        GridLinesVisibility="All">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
+                            <DataGridTextColumn Header="Id"  Width="70" />
+                            <DataGridTextColumn Header="Name"  Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Menu DockPanel.Dock="Top">
+                        <MenuItem Header="Neu" />
+                        <MenuItem Header="Löschen" />
+                    </Menu>
+                    <DataGrid x:Name="AttemptsGrid"
+                              Height="40"
+                              IsReadOnly="True"
+                              GridLinesVisibility="All">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
+                            <DataGridTextColumn Header="Uhrzeit"  IsReadOnly="True" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Menu DockPanel.Dock="Bottom">
+                        <MenuItem Header="Löschen" />
+                    </Menu>
+                </StackPanel>
+            </Border>
+            
+
+            <TextBox Text="{Binding Greeting}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
+        </DockPanel>
+
+
+        
     </DockPanel>
 </Window>
