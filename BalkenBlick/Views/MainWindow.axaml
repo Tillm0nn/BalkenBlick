@@ -3,7 +3,7 @@
         xmlns:vm="using:BalkenBlick.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1024" d:DesignHeight="768"
         x:Class="BalkenBlick.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
@@ -15,7 +15,21 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    
+    <Window.Styles>
+        <Style Selector="Button.Bordered">
+            <Setter Property="Background" Value="LightGray"/>
+            <Setter Property="BorderBrush" Value="DarkGray"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="FontSize" Value="12"/>
+        
+            <Setter Property="Padding" Value="10,4"/> 
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
     <DockPanel>
         <!-- Menüleiste oben -->
         <Menu DockPanel.Dock="Top" Background="LightGray">
@@ -37,35 +51,42 @@
                 <TextBlock Text="{Binding ActiveCamera}" />
             </StackPanel>
             
-            <Border DockPanel.Dock="Right" Width="250" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+            <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" VerticalAlignment="Top">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Athleten" FontWeight="Bold" />
-                    <DataGrid x:Name="AthletesGrid"
-                        Height="40"
-                        IsReadOnly="False"
-                        GridLinesVisibility="All">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
-                            <DataGridTextColumn Header="Id"  Width="70" />
-                            <DataGridTextColumn Header="Name"  Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <Menu DockPanel.Dock="Top">
-                        <MenuItem Header="Neu" />
-                        <MenuItem Header="Löschen" />
-                    </Menu>
-                    <DataGrid x:Name="AttemptsGrid"
-                              Height="40"
+                    <Border BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+                        <StackPanel>  
+                            <TextBlock Text="Athleten" FontWeight="Bold" />
+                            <DataGrid x:Name="AthletesGrid"
+                                Height="300"
+                                IsReadOnly="False"
+                                GridLinesVisibility="All">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Id"  Width="70" />
+                                    <DataGridTextColumn Header="Name"  Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Neu"  Classes="Bordered"/>
+                                <Button Content="Löschen"  Classes="Bordered"/>    
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+                        <StackPanel>
+                            <TextBlock Text="Versuche" FontWeight="Bold" />
+                            <DataGrid x:Name="AttemptsGrid"
+                              Height="300"
                               IsReadOnly="True"
                               GridLinesVisibility="All">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
-                            <DataGridTextColumn Header="Uhrzeit"  IsReadOnly="True" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <Menu DockPanel.Dock="Bottom">
-                        <MenuItem Header="Löschen" />
-                    </Menu>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Uhrzeit"  IsReadOnly="True" Width="*" />
+                                    </DataGrid.Columns>
+                            </DataGrid>
+                            <Button Content="Löschen" Classes="Bordered"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
             
