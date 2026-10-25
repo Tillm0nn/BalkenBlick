@@ -17,7 +17,6 @@
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Margin" Value="2"/>
             <Setter Property="FontSize" Value="12"/>
-        
             <Setter Property="Padding" Value="10,4"/> 
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -29,6 +28,9 @@
             <Setter Property="BorderBrush" Value="#515155"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Height" Value="30"/>
         </Style>
     </Window.Styles>
 
@@ -36,10 +38,10 @@
         <!-- Menüleiste oben -->
         <Menu DockPanel.Dock="Top" Background="LightGray">
             <MenuItem Header="Datei">
-                <MenuItem Header="Neu" Command="{Binding NewFileCommand}" />
-                <MenuItem Header="Öffnen" Command="{Binding OpenFileCommand}" />
-                <MenuItem Header="Speichern" Command="{Binding SaveFileCommand}" />
-                <MenuItem Header="Beenden" Command="{Binding ExitApplicationCommand}" />
+                <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
+                <MenuItem Header="Öffnen" Command="{Binding EventSettingsVm.OpenEventCommand}" />
+                <MenuItem Header="Speichern" Command="{Binding EventSettingsVm.SaveEventCommand}" />
+                <MenuItem Header="Beenden" Command="{Binding EventSettingsVm.ExitApplicationCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
                 <MenuItem Header="Kamera auswählen..." Command="{Binding OpenCameraSelectorCommand}" />
@@ -52,7 +54,7 @@
             <Border DockPanel.Dock="Top" 
                     Background="#FFE5E5" 
                     Padding="8,4" 
-                    Height="28">
+                    Height="40">
         
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -67,10 +69,12 @@
                                       Content="Preview"
                                       IsChecked="{Binding IsPreviewActive}"/>
                         <ToggleButton x:Name="RecordingToggleButton"
-                                      Content="Recording"/>
+                                      Content="Recording"
+                                      IsChecked="{Binding CameraRecordingVm.IsRecording}"
+                                      />
                         <ToggleButton x:Name="FollowTailToggleButton"
                                       Content="Follow Tail"/>
-                        <TextBox x:Name="BibSelectionBox" Text="{Binding AthleteVm.ActiveBibInputBox, UpdateSourceTrigger=}"  />
+                        <NumericUpDown x:Name="BibSelectionBox" Value="{Binding AthleteVm.ActiveBibInputBox}" Minimum="0" Maximum="9999" FormatString="0" ShowButtonSpinner="False" PlaceholderText="Bib"/>
                     </StackPanel>
 
                     <!-- 2. Die Mitte bleibt leer (Spalte 1 mit Width="*" füllt den Platz) -->
@@ -82,7 +86,7 @@
                 </Grid>
             </Border>
             
-            <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+            <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="0">
                 <!-- Grid mit zwei Zeilen (* = nimmt jeweils die Hälfte des verfügbaren Platzes ein) -->
                 <Grid RowDefinitions="*,*">
                     
@@ -135,9 +139,9 @@
 
                 </Grid>
             </Border>
-            <Border Grid.Row="1" Background="Black" CornerRadius="8" ClipToBounds="True" MinHeight="400">
+            <Border Grid.Row="1" Background="#F2F2F2" CornerRadius="0" ClipToBounds="True" MinHeight="400">
                 <!-- Binding geht hier direkt durch den MainViewModel.CameraService zum CurrentFrame -->
-                <Image Source="{Binding CameraDisplayService.CurrentUiFrame}" Stretch="Uniform" />
+                <Image Source="{Binding CameraDisplayService.CurrentUiFrame}" Stretch="Uniform"/>
             </Border>
         </DockPanel>
     </DockPanel>

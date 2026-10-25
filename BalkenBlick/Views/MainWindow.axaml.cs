@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using BalkenBlick.ViewModels;
 using System;
+using System.Linq;
 using System.Runtime.Versioning;
 
 namespace BalkenBlick.Views;
@@ -12,6 +13,16 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // Fängt die Texteingabe ab und blockiert alles, was keine Ziffer ist
+        BibSelectionBox.AddHandler(InputElement.TextInputEvent, (sender, e) =>
+        {
+            if (e.Text != null && !e.Text.All(char.IsDigit))
+            {
+                e.Handled = true; // Blockiert das Zeichen sofort!
+            }
+        }, RoutingStrategies.Tunnel);
+
         AddHandler(InputElement.KeyDownEvent, OnToggleButtonKeyDown, RoutingStrategies.Tunnel);
     }
 
@@ -40,13 +51,7 @@ public partial class MainWindow : Window
             // 1. Hole das MainViewModel aus dem DataContext des Fensters
             if (DataContext is MainViewModel mainVm)
             {
-                // 2. Prüfe, ob ein Athlet ausgewählt ist
-                var selectedAthlete = mainVm.AthleteVm.SelectedAthlete;
-                if (selectedAthlete != null)
-                {
-                    // 3. Rufe die Methode auf der Instanz des Sub-ViewModels auf
-                    mainVm.AthleteVm.AddAttempt(selectedAthlete);
-                }
+                mainVm.AthleteVm.AddAttempt();
             }
 
             e.Handled = true;

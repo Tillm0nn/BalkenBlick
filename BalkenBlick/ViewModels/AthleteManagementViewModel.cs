@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using BalkenBlick.Models;
 using System.Collections.ObjectModel;
 using OpenCvSharp.XFeatures2D;
+using System.Linq;
 
 namespace BalkenBlick.ViewModels
 {
@@ -26,13 +27,14 @@ namespace BalkenBlick.ViewModels
         private int? _activeBibInputBox;
 
         [RelayCommand]
-        private void AddAthlete()
+        private void AddAthlete(int? bibValue = null)
         {
             // Logik, um einen neuen Athleten hinzuzufügen
             var newAthlete = new AthleteModel
             {
                 SequenceNumber = Athletes.Count + 1,
-                Name = "Neuer Athlet"
+                Name = "Neuer Athlet",
+                Bib = bibValue
             };
             Athletes.Add(newAthlete);
         }
@@ -48,12 +50,26 @@ namespace BalkenBlick.ViewModels
             }
         }
 
-        public void AddAttempt(AthleteModel athlete)
+        public void AddAttempt()
         {
+            var athlete = SelectedAthlete;
+
+            if (ActiveBibInputBox != null){
+                athlete = Athletes.FirstOrDefault(a => a.Bib == ActiveBibInputBox.Value);
+                if(athlete == null)
+                {
+                    //Athlet mit nicht vorhandener Bib hinzufügen
+                    AddAthlete(ActiveBibInputBox.Value);
+                }
+            }
+
             if (athlete != null)
             {
                 athlete.Attempts.Add(new AttemptModel());
             }
+
+            SelectedAthlete = athlete; // Set the selected athlete to the one we just added an attempt for
+            ActiveBibInputBox = null; // Reset the active input box after adding an attempt
         }
 
         private void RemoveAttempt(AthleteModel athlete, AttemptModel attempt)
@@ -65,8 +81,8 @@ namespace BalkenBlick.ViewModels
         }
         public AthleteManagementViewModel()
         {
-            Athletes.Add(new AthleteModel { SequenceNumber = 1, Bib = "101", Name = "Max Mustermann" });
-            Athletes.Add(new AthleteModel { SequenceNumber = 2, Bib = "102", Name = "Erika Musterfrau" });
+            Athletes.Add(new AthleteModel { SequenceNumber = 1, Bib = 101, Name = "Max Mustermann" });
+            Athletes.Add(new AthleteModel { SequenceNumber = 2, Bib = 102, Name = "Erika Musterfrau" });
         }
     }
 }

@@ -17,40 +17,59 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     [ObservableProperty]
     private AthleteManagementViewModel _athleteVm = new();
-    
     //======================================================
-    // Datei
+    // Event / Event Settings
     //======================================================
-    [RelayCommand]
-    private void NewFile()
-    {
-        // Logik zum Erstellen einer neuen Datei
-    }
-    [RelayCommand]
-    private void OpenFile()
-    {
-        // Logik zum Öffnen einer Datei
-    }
-    [RelayCommand]
-    private void SaveFile()
-    {
-        // Logik zum Speichern einer Datei
+    [ObservableProperty]
+    private EventSettingsViewModel _eventSettingsVm = new();
 
-    }
-    [RelayCommand]
-    private void ExitApplication()
-    {
-        // Logik zum Beenden der Anwendung
-    }
+    [ObservableProperty]
+    private CameraRecordingViewModel? _cameraRecordingVm;
     //======================================================
-    // Kamera
+    // Kamera & Display Services
     //======================================================
+    public CameraDisplayService CameraDisplayService { get; }
+
     [ObservableProperty]
     private int? _activeCameraIndex;
+
     [ObservableProperty]
     private CameraDeviceInfo? _activeCameraDetails;
+
     [ObservableProperty]
     private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
+
+    //======================================================
+    //Konstruktor
+    //======================================================
+    public MainViewModel(CameraDisplayService? cameraDisplayService = null)
+    {
+        CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
+    }
+
+    partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
+    {
+        // Sobald sich die Kamera ändert (oder eine ausgewählt wird), 
+        // können wir das CameraRecordingVm sicher (neu) erstellen:
+        if (value != null)
+        {
+            // Altes Recording-ViewModel sauber aufräumen, falls vorhanden
+            CameraRecordingVm?.Dispose();
+
+            // 1. Hole das EventSettingsModel direkt aus deinem EventSettingsVm
+            var eventSettingsModel = _eventSettingsVm.EventSettingsModel ?? new EventSettingsModel();
+
+            // 2. Erstelle das CameraRecordingViewModel mit der Kamera und den Event-Einstellungen
+            CameraRecordingVm = new CameraRecordingViewModel(value, eventSettingsModel);
+
+            // 3. UI benachrichtigen, dass sich die Property geändert hat
+            OnPropertyChanged(nameof(CameraRecordingVm));
+        }
+    }
+
+    //======================================================
+    //Kamera Auswahl und Settings
+    //======================================================
     [RelayCommand]
     private void OpenCameraSelector()
     {
@@ -107,16 +126,6 @@ public partial class MainViewModel : ViewModelBase
         settingsViewModel.CloseAction = () => settingsWindow.Close();
 
         settingsWindow.Show();
-    }
-
-
-    //======================================================
-    //Kamera Display Logik
-    //======================================================
-    public CameraDisplayService CameraDisplayService { get; }
-    public MainViewModel(CameraDisplayService? cameraDisplayService = null)
-    {
-        CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
     }
 
     //======================================================
