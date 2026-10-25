@@ -1,24 +1,31 @@
-﻿
-
+﻿using BalkenBlick.Models;
+using BalkenBlick.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OpenCvSharp;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels;
 
 public partial class CameraSelectorViewModel : ViewModelBase
 {
     public Action? CloseAction { get; set; }
-    public Action<string?>? CameraSelectedAction { get; set; }
+    public Action<CameraDeviceInfo?>? CameraSelectedAction { get; set; }
 
     // Speicher für verfügbare Kameras, ObservableProperty informiert die UI über Änderungen
     [ObservableProperty]
-    private ObservableCollection<string> availableCameras = [];
+    private ObservableCollection<CameraDeviceInfo> availableCameras = [];
 
     // Speicher für die ausgewählte Kamera, ObservableProperty informiert die UI über Änderungen
     [ObservableProperty]
-    private string? selectedCamera;
+    private CameraDeviceInfo? selectedCamera;
+
+    [ObservableProperty]
+    private bool isScanning;
 
     [RelayCommand]
     private void Cancel()
@@ -33,21 +40,72 @@ public partial class CameraSelectorViewModel : ViewModelBase
         // Logik zum Bestätigen der Auswahl
         if (SelectedCamera != null)
         {
-            // Hier könntest du die ausgewählte Kamera weiterverarbeiten, z.B. in der Hauptanwendung speichern
+            CameraSelectedAction?.Invoke(SelectedCamera);
         }
-        CameraSelectedAction?.Invoke(SelectedCamera);
     }
-    private void LoadAvailableCameras()
+    [RelayCommand]
+    private async Task LoadAvailableCamerasAsync()
     {
+        IsScanning = true;
         AvailableCameras.Clear();
 
-        // Simulierter Test (später scannst du hier mit OpenCvSharp IDs 0, 1, 2... durch)
-        AvailableCameras.Add("SVPro USB3.0 High-Speed Camera (Index 0)");
-        AvailableCameras.Add("Webcam Standard (Index 1)");
-    }
+        // ConcurrentBag ist thread-sicher und ideal, um Ergebnisse aus parallelen Threads zu sammeln
+        var foundCameras = new ConcurrentBag<CameraDeviceInfo>();
 
+        await Task.Run(() =>
+        {
+            // Scant die Indizes 0 bis 3 komplett parallel
+            Parallel.For(0, 4, i =>
+            {
+                try
+                {
+                    // Jedes VideoCapture-Objekt läuft in seinem eigenen Task-Thread
+                    using var capture = new VideoCapture(i);
+
+                    if (capture.IsOpened())
+                    {
+                        int width = (int)capture.Get(VideoCaptureProperties.FrameWidth);
+                        int height = (int)capture.Get(VideoCaptureProperties.FrameHeight);
+                        double fps = capture.Get(VideoCaptureProperties.Fps);
+
+                        var cameraInfo = new CameraDeviceInfo
+                        {
+                            Index = i,
+                            Name = $"Device Index {i}",
+                            Width = width > 0 ? width : 640,
+                            Height = height > 0 ? height : 480,
+                            Fps = fps > 0 ? fps : 30.0
+                        };
+
+                        foundCameras.Add(cameraInfo);
+                    }
+                }
+                catch (Exception)
+                {
+                    // Ungültige Indizes werden ignoriert
+                }
+            });
+        });
+
+        // Zurück auf den UI-Thread wechseln, um die Collection zu befüllen
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            // Nach Index sortieren, da die parallelen Threads sie in beliebiger Reihenfolge finden können
+            foreach (var cam in foundCameras.OrderBy(c => c.Index))
+            {
+                AvailableCameras.Add(cam);
+            }
+
+            if (AvailableCameras.Count > 0 && SelectedCamera == null)
+            {
+                SelectedCamera = AvailableCameras[0];
+            }
+
+            IsScanning = false;
+        });
+    }
     public CameraSelectorViewModel()
     {
-        LoadAvailableCameras();
+        _ = LoadAvailableCamerasAsync();
     }
 }

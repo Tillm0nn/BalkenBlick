@@ -8,6 +8,12 @@
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="BalkenBlick">
+    
+    <Window.DataTemplates>
+        <DataTemplate DataType="{x:Type vm:CameraPreviewViewModel}">
+            <Image Source="{Binding CameraFrame}" Stretch="Uniform" />
+        </DataTemplate>
+    </Window.DataTemplates>
 
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
@@ -47,56 +53,100 @@
 
         <!-- Application main, none attriube = fill -->
         <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Background="LightPink">
-                <TextBlock Text="{Binding ActiveCamera}" />
-            </StackPanel>
-            
-            <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" VerticalAlignment="Top">
-                <StackPanel Spacing="8">
-                    <Border BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
-                        <StackPanel>  
-                            <TextBlock Text="Athleten" FontWeight="Bold" />
-                            <DataGrid x:Name="AthletesGrid"
-                                Height="300"
-                                IsReadOnly="False"
-                                GridLinesVisibility="All">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
-                                    <DataGridTextColumn Header="Id"  Width="70" />
-                                    <DataGridTextColumn Header="Name"  Width="*" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Content="Neu"  Classes="Bordered"/>
-                                <Button Content="Löschen"  Classes="Bordered"/>    
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    <Border BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
-                        <StackPanel>
-                            <TextBlock Text="Versuche" FontWeight="Bold" />
-                            <DataGrid x:Name="AttemptsGrid"
-                              Height="300"
-                              IsReadOnly="True"
-                              GridLinesVisibility="All">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="#"  IsReadOnly="True" Width="55" />
-                                    <DataGridTextColumn Header="Uhrzeit"  IsReadOnly="True" Width="*" />
-                                    </DataGrid.Columns>
-                            </DataGrid>
-                            <Button Content="Löschen" Classes="Bordered"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+            <Border DockPanel.Dock="Top" 
+                    Background="#FFE5E5" 
+                    Padding="8,4" 
+                    Height="28">
+        
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 1. Linksbündige Elemente -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
+                        <ToggleButton Content="Preview"
+                                      IsChecked="{Binding IsPreviewActive}"
+                                      Padding="10,2"
+                                      Background="#3F3F46"
+                                      Foreground="White"
+                                      BorderBrush="#515155"
+                                      BorderThickness="1"
+                                      CornerRadius="3" />
+                        <ToggleButton x:Name="FollowTailToggleButton"
+                                      Content="Follow Tail" 
+                                      Padding="10,2"
+                                      Background="#3F3F46"
+                                      Foreground="White"
+                                      BorderBrush="#515155"
+                                      BorderThickness="1"
+                                      CornerRadius="3" />
+                        <TextBlock VerticalAlignment="Center" 
+                                   Text="{Binding IsPreviewActive, StringFormat='Kamera-Status: {0}'}" />
+                    </StackPanel>
+
+                    <!-- 2. Die Mitte bleibt leer (Spalte 1 mit Width="*" füllt den Platz) -->
+
+                    <!-- 3. Rechtsbündige Elemente -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ActiveCameraDisplay}"/>
+                    </StackPanel>
+                </Grid>
             </Border>
             
+            <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4">
+                <!-- Grid mit zwei Zeilen (* = nimmt jeweils die Hälfte des verfügbaren Platzes ein) -->
+                <Grid RowDefinitions="*,*">
+                    
+                    <!-- 1. Sektion: Athleten (Zeile 0) -->
+                    <Border Grid.Row="0" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,0,0,4">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Athleten" FontWeight="Bold" Margin="0,0,0,4" />
+                            
+                            <!-- Buttons nach unten oder oben docken, damit das DataGrid den restlichen Platz füllt -->
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Content="Neu" Classes="Bordered"/>
+                                <Button Content="Löschen" Classes="Bordered"/>    
+                            </StackPanel>
 
-            <TextBox Text="{Binding Greeting}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center" />
+                            <!-- DataGrid füllt den verbleibenden Platz in dieser Sektion -->
+                            <DataGrid x:Name="AthletesGrid"
+                                      IsReadOnly="False"
+                                      GridLinesVisibility="All">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Id" Width="70" />
+                                    <DataGridTextColumn Header="Name" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- 2. Sektion: Versuche (Zeile 1) -->
+                    <Border Grid.Row="1" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,4,0,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
+                            
+                            <Button DockPanel.Dock="Bottom" Content="Löschen" Classes="Bordered" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+
+                            <DataGrid x:Name="AttemptsGrid"
+                                      IsReadOnly="True"
+                                      GridLinesVisibility="All">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Uhrzeit" IsReadOnly="True" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                </Grid>
+            </Border>
+            <Border Grid.Row="1" Background="Black" CornerRadius="8" ClipToBounds="True" MinHeight="400">
+                <ContentControl Content="{Binding CameraPreviewVm}" />
+            </Border>
         </DockPanel>
-
-
-        
     </DockPanel>
 </Window>

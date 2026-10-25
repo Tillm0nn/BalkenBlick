@@ -2,28 +2,69 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="240"
         xmlns:vm="using:BalkenBlick.ViewModels"
         x:DataType="vm:CameraSelectorViewModel"
         x:Class="BalkenBlick.Views.CameraSelectorWindow"
-        Title="CameraSelectorWindow"
-        Width="400" Height="250"
+        Title="Kamera auswählen"
+        Width="420" Height="240"
+        CanResize="False"
         WindowStartupLocation="CenterOwner">
 
-    <StackPanel Margin="20" Spacing="15">
-        <StackPanel>
-            <TextBlock Text="Kamera auswählen:" FontWeight="Bold"/>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24">
+        
+        <!-- 1. Überschrift -->
+        <TextBlock Grid.Row="0" 
+                   Text="Kamera auswählen" 
+                   FontSize="18" 
+                   FontWeight="Bold" 
+                   Margin="0,0,0,8"/>
 
-            <!-- Das Dropdown-Menü -->
-            <ComboBox ItemsSource="{Binding AvailableCameras}"
-                SelectedItem="{Binding SelectedCamera}"
-                Width="300" />
+        <!-- 2. Ladebalken (Indeterminate) mit leichtem Abstand -->
+        <ProgressBar Grid.Row="1" 
+                     IsIndeterminate="True" 
+                     IsVisible="{Binding IsScanning}" 
+                     Height="4" 
+                     Margin="0,0,0,16"
+                     HorizontalAlignment="Stretch"/>
+
+        <!-- 3. ComboBox für die Kamera-Auswahl -->
+        <ComboBox Grid.Row="2" ItemsSource="{Binding AvailableCameras}"
+                      SelectedItem="{Binding SelectedCamera}"
+                      HorizontalAlignment="Stretch"
+                      Height="34"
+                      PlaceholderText="Bitte Gerät wählen...">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding DisplayName}" 
+                                   VerticalAlignment="Center"/>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+        <!-- 4. Untere Button-Leiste -->
+        <StackPanel Grid.Row="3" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Right" 
+                    Spacing="10" 
+                    Margin="0,16,0,0">
+            
+            <Button Content="Abbrechen" 
+                    Command="{Binding CancelCommand}" 
+                    Width="90" 
+                    Height="32"
+                    VerticalContentAlignment="Center"
+                    HorizontalContentAlignment="Center"/>
+            
+            <Button Content="Auswählen" 
+                    Command="{Binding SelectCommand}" 
+                    Width="90" 
+                    Height="32"
+                    VerticalContentAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    Classes="accent"/>
+            
         </StackPanel>
         
-        <!-- Buttons -->
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-            <Button Content="Abbrechen" Command="{Binding CancelCommand}"/>
-            <Button Content="Auswählen" Command="{Binding SelectCommand}"/>
-        </StackPanel>
-    </StackPanel>
+    </Grid>
 </Window>
