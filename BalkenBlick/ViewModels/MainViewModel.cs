@@ -1,5 +1,7 @@
 ﻿using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media.Imaging;
 using BalkenBlick.Models;
+using BalkenBlick.Services;
 using BalkenBlick.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,11 +13,11 @@ namespace BalkenBlick.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     //======================================================
+    // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
-    // Menü Reiter
-    //======================================================
-    //======================================================
-
+    [ObservableProperty]
+    private AthleteManagementViewModel _athleteVm = new();
+    
     //======================================================
     // Datei
     //======================================================
@@ -109,7 +111,16 @@ public partial class MainViewModel : ViewModelBase
 
 
     //======================================================
-    //Preview-Logik
+    //Kamera Display Logik
+    //======================================================
+    public CameraDisplayService CameraDisplayService { get; }
+    public MainViewModel(CameraDisplayService? cameraDisplayService = null)
+    {
+        CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
+    }
+
+    //======================================================
+    //Camera-Preview-Logik
     //======================================================
     [ObservableProperty]
     private CameraPreviewViewModel? _cameraPreviewVm;
@@ -122,22 +133,23 @@ public partial class MainViewModel : ViewModelBase
     {
         if (value && ActiveCameraDetails != null)
         {
-            // AN: Neues ViewModel erzeugen -> Startet Kamera im Konstruktor
-            CameraPreviewVm = new CameraPreviewViewModel(cameraIndex: Convert.ToInt32(ActiveCameraIndex), width: Convert.ToInt32(ActiveCameraDetails.Width), height: Convert.ToInt32(ActiveCameraDetails.Height), fps: Convert.ToInt32(ActiveCameraDetails.Fps));
+            // AN: Neues ViewModel erzeugen und den zentralen Service übergeben
+            CameraPreviewVm = new CameraPreviewViewModel(
+                cameraIndex: Convert.ToInt32(ActiveCameraIndex),
+                width: Convert.ToInt32(ActiveCameraDetails.Width),
+                height: Convert.ToInt32(ActiveCameraDetails.Height),
+                fps: Convert.ToInt32(ActiveCameraDetails.Fps),
+                cameraDisplayService: CameraDisplayService // <-- Hier den Service übergeben!
+            );
         }
         else
         {
             // AUS: ViewModel zerstören und Kamera freigeben ("Killen")
             CameraPreviewVm?.Dispose();
             CameraPreviewVm = null;
+
+            // WICHTIG: Dem Service Bescheid geben, damit das UI-Bild auf schwarz/leer springt
+            CameraDisplayService.UpdateUiFrame(null);
         }
     }
-
-    public void Dispose()
-    {
-        CameraPreviewVm?.Dispose();
-    }
-
-    [ObservableProperty]
-    public partial string Greeting { get; set; } = "Welcome to Avalonia!";
 }

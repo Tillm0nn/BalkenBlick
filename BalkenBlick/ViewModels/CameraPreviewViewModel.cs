@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using BalkenBlick.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;
@@ -11,15 +12,13 @@ namespace BalkenBlick.ViewModels;
 
 public partial class CameraPreviewViewModel : ObservableObject, IDisposable
 {
+    private readonly CameraDisplayService _cameraDisplayService;
     private VideoCapture? _capture;
     private CancellationTokenSource? _cts;
 
-    [ObservableProperty]
-    private Bitmap? _cameraFrame;
-
-    
-    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps)
+    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps, CameraDisplayService cameraDisplayService)
     {
+        _cameraDisplayService = cameraDisplayService;
         _cts = new CancellationTokenSource();
 
         Task.Run(async () =>
@@ -66,14 +65,14 @@ public partial class CameraPreviewViewModel : ObservableObject, IDisposable
                         // Bild für das UI konvertieren
                         byte[] bytes = mat.ToBytes(".jpg");
 
-                        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                        {
-                            using var stream = new MemoryStream(bytes);
-                            var bitmap = new Bitmap(stream);
+                        // sondern direkt in den globalen Service schieben (muss nicht mal auf dem UI-Thread sein,
+                        // da Bitmap-Erstellung im Stream thread-sicher ist, aber das Laden ins UI macht Avalonia automatisch):
+                        using var stream = new MemoryStream(bytes);
+                        var bitmap = new Bitmap(stream);
 
-                            CameraFrame?.Dispose();
-                            CameraFrame = bitmap;
-                        });
+                        // Hier wird das Bild an den Service übergeben!
+                        _cameraDisplayService.UpdateUiFrame(bitmap);
+
                     }
                 }
             }
@@ -89,11 +88,6 @@ public partial class CameraPreviewViewModel : ObservableObject, IDisposable
     {
         _cts?.Cancel();
         _cts?.Dispose();
-
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            CameraFrame?.Dispose();
-            CameraFrame = null;
-        });
+        _cameraDisplayService.UpdateUiFrame(null); // Dispose the current frame in the service
     }
 }

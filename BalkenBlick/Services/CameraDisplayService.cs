@@ -1,0 +1,20 @@
+﻿using Avalonia.Media.Imaging;
+using System;
+using System.Collections.Generic;
+using System.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace BalkenBlick.Services
+{
+    public partial class CameraDisplayService : ObservableObject
+    {
+        [ObservableProperty]
+        private Bitmap? _currentUiFrame;
+
+        public void UpdateUiFrame(Bitmap? newFrame)
+        {
+            CurrentUiFrame?.Dispose(); // Dispose the old frame to free resources
+            CurrentUiFrame = newFrame;
+        }
+    }
+}

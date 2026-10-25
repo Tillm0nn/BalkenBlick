@@ -8,18 +8,6 @@
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="BalkenBlick">
-    
-    <Window.DataTemplates>
-        <DataTemplate DataType="{x:Type vm:CameraPreviewViewModel}">
-            <Image Source="{Binding CameraFrame}" Stretch="Uniform" />
-        </DataTemplate>
-    </Window.DataTemplates>
-
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
 
     <Window.Styles>
         <Style Selector="Button.Bordered">
@@ -33,6 +21,14 @@
             <Setter Property="Padding" Value="10,4"/> 
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="ToggleButton">
+            <Setter Property="Background" Value="#3F3F46"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="BorderBrush" Value="#515155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,2"/>
         </Style>
     </Window.Styles>
 
@@ -67,24 +63,14 @@
 
                     <!-- 1. Linksbündige Elemente -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
-                        <ToggleButton Content="Preview"
-                                      IsChecked="{Binding IsPreviewActive}"
-                                      Padding="10,2"
-                                      Background="#3F3F46"
-                                      Foreground="White"
-                                      BorderBrush="#515155"
-                                      BorderThickness="1"
-                                      CornerRadius="3" />
+                        <ToggleButton x:Name="PreviewToggleButton"
+                                      Content="Preview"
+                                      IsChecked="{Binding IsPreviewActive}"/>
+                        <ToggleButton x:Name="RecordingToggleButton"
+                                      Content="Recording"/>
                         <ToggleButton x:Name="FollowTailToggleButton"
-                                      Content="Follow Tail" 
-                                      Padding="10,2"
-                                      Background="#3F3F46"
-                                      Foreground="White"
-                                      BorderBrush="#515155"
-                                      BorderThickness="1"
-                                      CornerRadius="3" />
-                        <TextBlock VerticalAlignment="Center" 
-                                   Text="{Binding IsPreviewActive, StringFormat='Kamera-Status: {0}'}" />
+                                      Content="Follow Tail"/>
+                        <TextBox x:Name="BibSelectionBox" Text="{Binding AthleteVm.ActiveBibInputBox, UpdateSourceTrigger=}"  />
                     </StackPanel>
 
                     <!-- 2. Die Mitte bleibt leer (Spalte 1 mit Width="*" füllt den Platz) -->
@@ -107,18 +93,21 @@
                             
                             <!-- Buttons nach unten oder oben docken, damit das DataGrid den restlichen Platz füllt -->
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
-                                <Button Content="Neu" Classes="Bordered"/>
-                                <Button Content="Löschen" Classes="Bordered"/>    
+                                <Button Content="Neu" Command="{Binding AthleteVm.AddAthleteCommand}" Classes="Bordered"/>
+                                <Button Content="Löschen" Command="{Binding AthleteVm.RemoveAthleteCommand}" Classes="Bordered"/>    
                             </StackPanel>
 
                             <!-- DataGrid füllt den verbleibenden Platz in dieser Sektion -->
                             <DataGrid x:Name="AthletesGrid"
                                       IsReadOnly="False"
-                                      GridLinesVisibility="All">
+                                      GridLinesVisibility="All"
+                                      ItemsSource="{Binding AthleteVm.Athletes}"
+                                      SelectedItem="{Binding AthleteVm.SelectedAthlete}"
+                                      >
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="#" IsReadOnly="True" Width="55" />
-                                    <DataGridTextColumn Header="Id" Width="70" />
-                                    <DataGridTextColumn Header="Name" Width="*" />
+                                    <DataGridTextColumn Header="#" Binding="{Binding SequenceNumber}" IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" Width="70" />
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -133,10 +122,12 @@
 
                             <DataGrid x:Name="AttemptsGrid"
                                       IsReadOnly="True"
-                                      GridLinesVisibility="All">
+                                      GridLinesVisibility="All"
+                                      ItemsSource="{Binding AthleteVm.SelectedAthlete.Attempts}"
+                                      >
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="#" IsReadOnly="True" Width="55" />
-                                    <DataGridTextColumn Header="Uhrzeit" IsReadOnly="True" Width="*" />
+                                    <DataGridTextColumn Header="#" Binding="{Binding AttemptNumber}" IsReadOnly="True" Width="55" />
+                                    <DataGridTextColumn Header="Uhrzeit" Binding="{Binding Timestamp}" IsReadOnly="True" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -145,7 +136,8 @@
                 </Grid>
             </Border>
             <Border Grid.Row="1" Background="Black" CornerRadius="8" ClipToBounds="True" MinHeight="400">
-                <ContentControl Content="{Binding CameraPreviewVm}" />
+                <!-- Binding geht hier direkt durch den MainViewModel.CameraService zum CurrentFrame -->
+                <Image Source="{Binding CameraDisplayService.CurrentUiFrame}" Stretch="Uniform" />
             </Border>
         </DockPanel>
     </DockPanel>
