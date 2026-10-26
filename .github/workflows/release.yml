@@ -38,10 +38,10 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # 3. Projekt kompilieren & publizieren (Direkt auf die .csproj verweisen)
+      # 3. Projekt kompilieren & publizieren (Sucht automatisch nach der .csproj)
       - name: Publish App
         run: >
-          dotnet publish DeinProjekt.csproj -c Release 
+          dotnet publish -c Release 
           -r ${{ matrix.target.runtime }} 
           --self-contained true 
           -p:PublishSingleFile=true 
