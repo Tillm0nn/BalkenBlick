@@ -163,6 +163,7 @@ namespace BalkenBlick.Services
                 catch (Exception ex)
                 {
                     // Fehlerbehandlung für den Loop (z. B. Logging)
+                    Debug.WriteLine($"[CameraPipelineService] Fehler in der Pipeline: {ex.Message}");
                     await Task.Delay(50, cancellationToken);
                 }
             }

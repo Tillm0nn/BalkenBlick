@@ -18,15 +18,17 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private AthleteManagementViewModel _athleteVm = new();
     //======================================================
-    // Event / Event Settings
+    // Event / Event Settings ViewModel zum Binden an die UI über EventSettingsVm
     //======================================================
     [ObservableProperty]
-    private EventSettingsViewModel _eventSettingsVm = new();
-
+    private EventSettingsViewModel _eventSettingsVm;
+    //======================================================
+    // Camera Recording ViewModel zum Binden an die UI über CameraRecordingVm, wird erst erstellt, wenn eine Kamera ausgewählt wurde
+    //======================================================
     [ObservableProperty]
     private CameraRecordingViewModel? _cameraRecordingVm;
     //======================================================
-    // Kamera & Display Services
+    // Kamera & Display Services 
     //======================================================
     public CameraDisplayService CameraDisplayService { get; }
 
@@ -42,9 +44,10 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     //Konstruktor
     //======================================================
-    public MainViewModel(CameraDisplayService? cameraDisplayService = null)
+    public MainViewModel(EventSettingsViewModel eventSettingsVm, CameraDisplayService? cameraDisplayService = null)
     {
         CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
+        _eventSettingsVm = eventSettingsVm;
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)

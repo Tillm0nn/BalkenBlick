@@ -86,26 +86,7 @@ namespace BalkenBlick.Services
             // Pfad aus den EventSettings abrufen (passe den Property-Namen an, falls er in deiner EventSettings.cs anders heißt, z.B. FilePath)
             string? filePath = _eventSettings.EventPath;
 
-            if (string.IsNullOrWhiteSpace(filePath))
-            {
-                filePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recordings", $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
-                Debug.WriteLine($"[MkvWriterService] EventPath war leer. Fallback-Pfad generiert: {filePath}");
-            }
-            else
-            {
-                // Prüfen, ob der EventPath ein Ordner ist oder keine Dateiendung besitzt (.mkv/.avi etc.)
-                if (!Path.HasExtension(filePath))
-                {
-                    // Wenn es ein reiner Ordnerpfad ist, generieren wir einen Dateinamen darin
-                    Directory.CreateDirectory(filePath); // Ordner direkt erstellen
-                    filePath = Path.Combine(filePath, $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
-                    Debug.WriteLine($"[MkvWriterService] EventPath war ein Verzeichnis. Vollständiger Dateipfad erstellt: {filePath}");
-                }
-                else
-                {
-                    Debug.WriteLine($"[MkvWriterService] Verwende EventPath: {filePath}");
-                }
-            }
+            filePath = Path.Combine(filePath, $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
 
             // Sicherstellen, dass das übergeordnete Zielverzeichnis existiert
             var directory = Path.GetDirectoryName(filePath);
