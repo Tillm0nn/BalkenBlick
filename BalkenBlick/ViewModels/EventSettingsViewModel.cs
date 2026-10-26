@@ -54,7 +54,7 @@ namespace BalkenBlick.ViewModels
                     // UI-Anzeige aktualisieren
                     CurrentEventNameDisplay = selectedEventName;
 
-                    OnPropertyChanged(nameof(HasEventSelected)); 
+                    OnPropertyChanged(nameof(HasEventKontext)); 
 
                     // Logik an den Service übergeben[cite: 1, 3]
                     await _eventService.CreateEventStructureAsync(EventSettingsModel.EventPath);

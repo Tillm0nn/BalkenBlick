@@ -1,0 +1,74 @@
+name: Build and Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*' # Startet automatisch bei Tags wie v1.0.0
+  workflow_dispatch: # Ermöglicht auch manuelles Starten über die GitHub-Webseite
+
+jobs:
+  build:
+    name: Build ${{ matrix.target.os }}
+    runs-on: ${{ matrix.target.runner }}
+
+    strategy:
+      matrix:
+        target:
+          - os: windows
+            runner: windows-latest
+            runtime: win-x64
+            archive_name: BalkenBlick-Windows-x64.zip
+            build_dir: bin/Release/net10.0/win-x64/publish/*
+          - os: linux
+            runner: ubuntu-latest
+            runtime: linux-x64
+            archive_name: BalkenBlick-Linux-x64.tar.gz
+            build_dir: bin/Release/net10.0/linux-x64/publish/*
+          - os: macos
+            runner: macos-latest
+            runtime: osx-x64
+            archive_name: BalkenBlick-macOS-x64.zip
+            build_dir: bin/Release/net10.0/osx-x64/publish/*
+
+    steps:
+      # 1. Code aus dem Repository auschecken
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. .NET 10 SDK einrichten
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # 3. Projekt kompilieren & publizieren (Self-Contained)
+      - name: Publish App
+        run: >
+          dotnet publish -c Release 
+          -r ${{ matrix.target.runtime }} 
+          --self-contained true 
+          -p:PublishSingleFile=true 
+          -p:IncludeNativeLibrariesForSelfExtract=true
+
+      # 4. Dateien für den Release packen (Windows)
+      - name: Create ZIP (Windows)
+        if: matrix.target.os == 'windows'
+        run: Compress-Archive -Path ${{ matrix.target.build_dir }} -DestinationPath ${{ matrix.target.archive_name }}
+
+      # 5. Dateien für den Release packen (Linux)
+      - name: Create Tarball (Linux)
+        if: matrix.target.os == 'linux'
+        run: tar -czvf ${{ matrix.target.archive_name }} -C bin/Release/net10.0/linux-x64/publish .
+
+      # 6. Dateien für den Release packen (macOS)
+      - name: Create ZIP (macOS)
+        if: matrix.target.os == 'macOS'
+        run: cd bin/Release/net10.0/osx-x64/publish && zip -r ../../../../${{ matrix.target.archive_name }} .
+
+      # 7. Upload in den GitHub Release
+      - name: Upload Release Asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.target.archive_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
