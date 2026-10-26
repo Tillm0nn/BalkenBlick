@@ -67,7 +67,9 @@
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <ToggleButton x:Name="PreviewToggleButton"
                                       Content="Preview"
-                                      IsChecked="{Binding IsPreviewActive}"/>
+                                      IsChecked="{Binding IsPreviewActive}"
+                                      IsEnabled="{Binding !EventSettingsVm.HasEventKontext}"
+                                      />
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="Recording"
                                       IsChecked="{Binding CameraRecordingVm.IsRecording}"
@@ -86,7 +88,6 @@
                                        PlaceholderText="Bib"
                                        IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
                                        />
-                        <TextBlock Text="{Binding EventSettingsVm.HasEventKontext}"/>
                     </StackPanel>
 
                     <!-- 2. Die Mitte bleibt leer (Spalte 1 mit Width="*" füllt den Platz) -->
@@ -94,6 +95,7 @@
                     <!-- 3. Rechtsbündige Elemente -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <TextBlock Text="{Binding ActiveCameraDisplay}"/>
+                        <TextBlock Text="{Binding EventSettingsVm.HasEventKontext}"/>
                         <TextBlock Text="{Binding EventSettingsVm.CurrentEventNameDisplay}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -110,8 +112,16 @@
                             
                             <!-- Buttons nach unten oder oben docken, damit das DataGrid den restlichen Platz füllt -->
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
-                                <Button Content="Neu" Command="{Binding AthleteVm.AddAthleteCommand}" Classes="Bordered"/>
-                                <Button Content="Löschen" Command="{Binding AthleteVm.RemoveAthleteCommand}" Classes="Bordered"/>    
+                                <Button Content="Neu"
+                                        Command="{Binding AthleteVm.AddAthleteCommand}"
+                                        Classes="Bordered"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                        />
+                                <Button Content="Löschen"
+                                        Command="{Binding AthleteVm.RemoveAthleteCommand}"
+                                        Classes="Bordered"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                        />    
                             </StackPanel>
 
                             <!-- DataGrid füllt den verbleibenden Platz in dieser Sektion -->
@@ -120,6 +130,7 @@
                                       GridLinesVisibility="All"
                                       ItemsSource="{Binding AthleteVm.Athletes}"
                                       SelectedItem="{Binding AthleteVm.SelectedAthlete}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding SequenceNumber}" IsReadOnly="True" Width="55" />
@@ -135,12 +146,18 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
                             
-                            <Button DockPanel.Dock="Bottom" Content="Löschen" Classes="Bordered" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                            <Button DockPanel.Dock="Bottom"
+                                    Content="Löschen" Classes="Bordered"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,4,0,0"
+                                    IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                    />
 
                             <DataGrid x:Name="AttemptsGrid"
                                       IsReadOnly="True"
                                       GridLinesVisibility="All"
                                       ItemsSource="{Binding AthleteVm.SelectedAthlete.Attempts}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding AttemptNumber}" IsReadOnly="True" Width="55" />
