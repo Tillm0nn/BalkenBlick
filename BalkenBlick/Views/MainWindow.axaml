@@ -71,10 +71,22 @@
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="Recording"
                                       IsChecked="{Binding CameraRecordingVm.IsRecording}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
                                       />
                         <ToggleButton x:Name="FollowTailToggleButton"
-                                      Content="Follow Tail"/>
-                        <NumericUpDown x:Name="BibSelectionBox" Value="{Binding AthleteVm.ActiveBibInputBox}" Minimum="0" Maximum="9999" FormatString="0" ShowButtonSpinner="False" PlaceholderText="Bib"/>
+                                      Content="Follow Tail"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                      />
+                        <NumericUpDown x:Name="BibSelectionBox"
+                                       Value="{Binding AthleteVm.ActiveBibInputBox}"
+                                       Minimum="0"
+                                       Maximum="9999"
+                                       FormatString="0"
+                                       ShowButtonSpinner="False"
+                                       PlaceholderText="Bib"
+                                       IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                       />
+                        <TextBlock Text="{Binding EventSettingsVm.HasEventKontext}"/>
                     </StackPanel>
 
                     <!-- 2. Die Mitte bleibt leer (Spalte 1 mit Width="*" füllt den Platz) -->
