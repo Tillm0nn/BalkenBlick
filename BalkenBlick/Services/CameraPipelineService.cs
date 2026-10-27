@@ -139,8 +139,11 @@ namespace BalkenBlick.Services
                     // Bewegungserkennung ausführen
                     bool hasMotion = _motionDetection.Detect(currentFrame, out var mask);
 
+                    //Fortlaufende Nummer für dieses Frame generieren
+                    //Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
+
                     // In den 100er-RAM-Puffer (FrameProvider) einspeisen (wird von MkvWriterService ausgelesen)
-                    _frameProvider.AddFrame(currentFrame, hasMotion);
+                    _frameProvider.AddFrame(currentFrame, hasMotion, currentFrameNumber);
 
 
                     // Optional: Event feuern, wenn Bewegung erkannt wurde

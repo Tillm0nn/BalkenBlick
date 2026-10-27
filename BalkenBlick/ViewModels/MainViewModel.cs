@@ -13,6 +13,10 @@ namespace BalkenBlick.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     //======================================================
+    //AppSettings Service, um globale Einstellungen zu verwalten
+    //======================================================
+    private readonly IAppSettingsService _appSettingsService;
+    //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
     [ObservableProperty]
@@ -44,8 +48,13 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     //Konstruktor
     //======================================================
-    public MainViewModel(EventSettingsViewModel eventSettingsVm, CameraDisplayService? cameraDisplayService = null)
+    public MainViewModel(EventSettingsViewModel eventSettingsVm, IAppSettingsService appSettingsService, CameraDisplayService? cameraDisplayService = null)
     {
+        _appSettingsService = appSettingsService;
+
+        // Einstellungen direkt beim App-Start asynchron laden
+        _ = _appSettingsService.LoadSettingsAsync();
+
         CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
         _eventSettingsVm = eventSettingsVm;
     }

@@ -9,6 +9,7 @@ namespace BalkenBlick.Services
         public Mat Frame { get; set; } = new();
         public bool HasMotion { get; set; }
         public DateTime Timestamp { get; set; }
+        public Int32 FrameNumber { get; set; }
     }
 
     public class FrameProvider : IDisposable
@@ -27,7 +28,7 @@ namespace BalkenBlick.Services
         /// <summary>
         /// Nimmt ein Frame und den Bewegungsstatus entgegen und legt es im Ring-Buffer ab.
         /// </summary>
-        public void AddFrame(Mat frame, bool hasMotion)
+        public void AddFrame(Mat frame, bool hasMotion, Int32 frameNumber)
         {
             if (frame == null || frame.Empty()) return;
 
@@ -35,7 +36,8 @@ namespace BalkenBlick.Services
             {
                 Frame = frame.Clone(), // Wichtig: Klonen, um Speicherüberschreibungen zu verhindern
                 HasMotion = hasMotion,
-                Timestamp = DateTime.Now
+                Timestamp = DateTime.Now,
+                FrameNumber = frameNumber
             };
 
             lock (_lock)

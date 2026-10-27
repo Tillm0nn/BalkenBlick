@@ -2,7 +2,9 @@
 using BalkenBlick.Services; // Namespace deines Services
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
@@ -10,9 +12,11 @@ namespace BalkenBlick.ViewModels
     public partial class EventSettingsViewModel : ObservableObject
     {
         private readonly IEventService _eventService;
+        private readonly IDialogService _dialogService;
+        private readonly IAppSettingsService _appSettingsService;
 
         [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(HasEventKontext))] // <-- Hinzufügen
+        [NotifyPropertyChangedFor(nameof(HasEventKontext))]
         private EventSettingsModel? _eventSettingsModel = new EventSettingsModel();
 
         [ObservableProperty]
@@ -21,11 +25,33 @@ namespace BalkenBlick.ViewModels
         public bool HasEventKontext => EventSettingsModel != null && !string.IsNullOrWhiteSpace(EventSettingsModel.EventName) && EventSettingsModel.EventName != "Neues Event";
 
         // Dependency Injection des EventServices
-        public EventSettingsViewModel(IEventService eventService)
+        public EventSettingsViewModel(IEventService eventService, IAppSettingsService appSettingsService, IDialogService dialogService)
         {
             _eventService = eventService;
+            _dialogService = dialogService;
+            _appSettingsService = appSettingsService;
         }
 
+
+        /// <summary>
+        /// Wählt ein Verzeichnis aus, indem die Events abgelegt werden.
+        /// </summary>
+        [RelayCommand]
+        private async Task ChooseDirectoryAsync()
+        {
+            string? selectedPath = await _dialogService.ShowFolderPickerAsync("Ordner auswählen");
+
+            if (!string.IsNullOrEmpty(selectedPath))
+            {
+                _appSettingsService.CurrentSettings.BaseDirectory = selectedPath;
+                await _appSettingsService.SaveSettingsAsync(); // Speichern der Einstellungen
+            }
+        }
+
+        /// <summary>
+        /// Zeigt ein Dialogfenster zur Erstellung eines neuen Events an und aktualisiert die Event-Einstellungen
+        /// asynchron basierend auf der Benutzereingabe.    
+        /// </summary>
         [RelayCommand]
         private async Task NewEventAsync()
         {
@@ -33,7 +59,6 @@ namespace BalkenBlick.ViewModels
             var inputViewModel = new EventInputViewModel();
 
             // 2. Das Fenster erstellen und das DataContext setzen
-            // (Achte darauf, ob dein Fenster EventInputWindow oder EventInputDialog heißt)
             var inputWindow = new BalkenBlick.Views.EventInputWindow
             {
                 DataContext = inputViewModel
@@ -49,7 +74,22 @@ namespace BalkenBlick.ViewModels
                     {
                         EventSettingsModel = new EventSettingsModel();
                     }
+                    
                     EventSettingsModel.EventName = selectedEventName;
+                    
+                    var basePath = _appSettingsService.CurrentSettings.BaseDirectory;
+
+                    if (basePath == null)
+                    {
+                        EventSettingsModel.EventPath = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                            "BalkenBlick",
+                            selectedEventName);
+                    }
+                    else
+                    {
+                        EventSettingsModel.EventPath = Path.Combine(basePath, selectedEventName);
+                    }
 
                     // UI-Anzeige aktualisieren
                     CurrentEventNameDisplay = selectedEventName;
@@ -85,9 +125,12 @@ namespace BalkenBlick.ViewModels
         }
 
         [RelayCommand]
-        private void ExitApplication()
+        private void SaveAndExitEvent()
         {
-            // Logik zum Beenden der Anwendung
+            if (EventSettingsModel != null) {
+                SaveEvent();
+                // Logik zum löschen des EventKontexts 
+            }
         }
     }
 }

@@ -8,10 +8,6 @@ namespace BalkenBlick.Models
     public class EventSettingsModel
     {
         public string EventName { get; set; } = "Neues Event";
-        public string EventPath => Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                    "BalkenBlick",
-                    EventName
-                );
+        public string? EventPath { get; set; }
     }
 }

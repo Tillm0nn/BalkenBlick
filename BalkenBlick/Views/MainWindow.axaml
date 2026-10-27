@@ -37,11 +37,12 @@
     <DockPanel>
         <!-- Menüleiste oben -->
         <Menu DockPanel.Dock="Top" Background="LightGray">
-            <MenuItem Header="Datei">
+            <MenuItem Header="Event">
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
                 <MenuItem Header="Öffnen" Command="{Binding EventSettingsVm.OpenEventCommand}" />
                 <MenuItem Header="Speichern" Command="{Binding EventSettingsVm.SaveEventCommand}" />
-                <MenuItem Header="Beenden" Command="{Binding EventSettingsVm.ExitApplicationCommand}" />
+                <MenuItem Header="Verzeichnis wählen..." Command="{Binding EventSettingsVm.ChooseDirectoryCommand}" IsEnabled="{Binding !EventSettingsVm.HasEventKontext}"/>
+                <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.SaveAndExitEventCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
                 <MenuItem Header="Kamera auswählen..." Command="{Binding OpenCameraSelectorCommand}" />

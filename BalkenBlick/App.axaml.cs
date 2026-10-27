@@ -25,6 +25,8 @@ public partial class App : Application
 
         // Services registrieren
         collection.AddTransient<IEventService, EventService>();
+        collection.AddSingleton<IDialogService, DialogService>();
+        collection.AddSingleton<IAppSettingsService, AppSettingsService>();
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<MainViewModel>();
