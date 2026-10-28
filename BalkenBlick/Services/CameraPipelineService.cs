@@ -10,12 +10,15 @@ namespace BalkenBlick.Services
 {
     public class CameraPipelineService : IDisposable
     {
+        private readonly IAppSettingsService _appSettingsService;
         private readonly CameraDeviceInfo _cameraDetails;
-        private readonly EventSettingsModel _eventSettings; // Hinzugefügt für den Writer
+        private readonly EventSettingsModel _eventSettings;
         private readonly FrameCapture _frameCapture;
         private readonly MotionDetection _motionDetection;
         private readonly FrameProvider _frameProvider;
-        private readonly MkvWriterService _mkvWriterService; // Hinzugefügt
+        private readonly MkvWriterService _mkvWriterService;
+
+        private int _frameCounter = 0; // Fortlaufende Nummer für Frames
 
         private CancellationTokenSource? _cts;
         private Task? _pipelineTask;
@@ -30,8 +33,10 @@ namespace BalkenBlick.Services
         public FrameProvider FrameProvider => _frameProvider;
         public MkvWriterService MkvWriterService => _mkvWriterService;
 
-        public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings)
+        public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
         {
+            _appSettingsService = appSettingsService;
+
             _cameraDetails = cameraDetails ?? throw new ArgumentNullException(nameof(cameraDetails));
             _eventSettings = eventSettings ?? throw new ArgumentNullException(nameof(eventSettings));
 
@@ -40,8 +45,8 @@ namespace BalkenBlick.Services
             _motionDetection = new MotionDetection(history: 500, varThreshold: 16, motionPixelThreshold: 500.0);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
 
-            // MkvWriterService initialisieren und mit dem FrameProvider & EventSettings verknüpfen
-            _mkvWriterService = new MkvWriterService(_frameProvider, _eventSettings);
+            // GEÄNDERT: MkvWriterService benötigt keinen FrameProvider mehr im Konstruktor
+            _mkvWriterService = new MkvWriterService(_eventSettings);
         }
 
         /// <summary>
@@ -53,12 +58,11 @@ namespace BalkenBlick.Services
             {
                 return;
             }
-            //Debug.WriteLine("[CameraPipelineService] Pipeline wird gestartet...");
 
             // 1. FrameCapture im Hintergrund starten
             _frameCapture.Start();
 
-            // 2. MkvWriterService starten, der die Frames aus dem FrameProvider in die .mkv schreibt
+            // 2. MkvWriterService starten, der die übergebenen Frames in die .mkv schreibt
             _mkvWriterService.Start();
 
             // 3. Pipeline-Task starten, der die Frames verarbeitet
@@ -123,8 +127,7 @@ namespace BalkenBlick.Services
                     // Wir nehmen das neueste Frame
                     var currentFrame = frames[^1];
 
-                    // WICHTIG: Alle *anderen* älteren Frames in der Liste, die wir NICHT 
-                    // für die Pipeline verwenden, müssen sofort disposed werden, um Leaks zu vermeiden:
+                    // Alle älteren Frames sofort disposen, um Leaks zu vermeiden
                     for (int i = 0; i < frames.Count - 1; i++)
                     {
                         frames[i].Dispose();
@@ -132,19 +135,24 @@ namespace BalkenBlick.Services
 
                     if (currentFrame.Empty())
                     {
-                        currentFrame.Dispose(); // Auch hier sauber aufräumen, falls es leer ist
+                        currentFrame.Dispose();
                         continue;
                     }
 
-                    // Bewegungserkennung ausführen
+                    // Bewegungserkennung ausführen[cite: 4]
                     bool hasMotion = _motionDetection.Detect(currentFrame, out var mask);
 
-                    //Fortlaufende Nummer für dieses Frame generieren
-                    //Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
+                    // Fortlaufende Nummer für dieses Frame generieren
+                    Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
 
-                    // In den 100er-RAM-Puffer (FrameProvider) einspeisen (wird von MkvWriterService ausgelesen)
+                    // 1. In den 100er-RAM-Puffer (FrameProvider) für die UI einspeisen[cite: 1]
                     _frameProvider.AddFrame(currentFrame, hasMotion, currentFrameNumber);
 
+                    // 2. NEU/GEÄNDERT: Filter-Logik – Übergebe das Frame nur an den Writer, wenn hasMotion == true ist
+                    if (hasMotion)
+                    {
+                        _mkvWriterService.EnqueueFrame(currentFrame);
+                    }
 
                     // Optional: Event feuern, wenn Bewegung erkannt wurde
                     if (hasMotion)
@@ -158,6 +166,13 @@ namespace BalkenBlick.Services
 
                     // Temporäre Bewegungsmaske freigeben
                     mask.Dispose();
+
+                    // Das Original-`currentFrame` wird nach der Nutzung nicht mehr direkt disposed, 
+                    // da `_frameProvider.AddFrame` bereits ein internes `.Clone()` für den Puffer macht[cite: 1] 
+                    // und `_mkvWriterService.EnqueueFrame` ebenfalls ein `.Clone()` durchführt.
+                    // WICHTIG: Das lokale `currentFrame` muss hier am Ende des Loops freigegeben werden,
+                    // da AddFrame und EnqueueFrame jeweils eigene Klone anlegen!
+                    currentFrame.Dispose();
                 }
                 catch (OperationCanceledException)
                 {
@@ -165,7 +180,6 @@ namespace BalkenBlick.Services
                 }
                 catch (Exception ex)
                 {
-                    // Fehlerbehandlung für den Loop (z. B. Logging)
                     Debug.WriteLine($"[CameraPipelineService] Fehler in der Pipeline: {ex.Message}");
                     await Task.Delay(50, cancellationToken);
                 }

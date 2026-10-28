@@ -10,5 +10,11 @@ namespace BalkenBlick.Models
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments),
             "BalkenBlick"
         );
+
+        //=====================
+        //Kamera
+        //=====================
+        public byte PreRollFrames { get; set; } = 5;
+        public byte PostRollFrames { get; set; } = 5;
     }
 }

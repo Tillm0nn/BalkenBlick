@@ -1,6 +1,7 @@
 ﻿using BalkenBlick.Models;
 using OpenCvSharp;
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -10,8 +11,8 @@ namespace BalkenBlick.Services
 {
     public class MkvWriterService : IDisposable
     {
-        private readonly FrameProvider _frameProvider;
         private readonly EventSettingsModel _eventSettings;
+        private readonly BlockingCollection<Mat> _frameQueue = new(new ConcurrentQueue<Mat>());
 
         private CancellationTokenSource? _cts;
         private Task? _writeTask;
@@ -19,11 +20,28 @@ namespace BalkenBlick.Services
 
         public bool IsRunning => _writeTask != null && !_writeTask.IsCompleted;
 
-        public MkvWriterService(FrameProvider frameProvider, EventSettingsModel eventSettings)
+        public MkvWriterService(EventSettingsModel eventSettings)
         {
-            _frameProvider = frameProvider ?? throw new ArgumentNullException(nameof(frameProvider));
             _eventSettings = eventSettings ?? throw new ArgumentNullException(nameof(eventSettings));
             Debug.WriteLine("[MkvWriterService] Service wurde instanziiert.");
+        }
+
+        /// <summary>
+        /// Nimmt ein Frame entgegen und legt es threadsicher in die Schreib-Queue.
+        /// </summary>
+        public void EnqueueFrame(Mat frame)
+        {
+            if (frame == null || frame.Empty() || _disposed) return;
+
+            // Klonen, um Race Conditions / doppelte Disposes zu verhindern, 
+            // falls das Frame noch im UI/FrameProvider verwendet wird.
+            var clone = frame.Clone();
+
+            if (!_frameQueue.TryAdd(clone))
+            {
+                // Falls das Hinzufügen fehlschlägt, Klon direkt freigeben
+                clone.Dispose();
+            }
         }
 
         /// <summary>
@@ -55,6 +73,7 @@ namespace BalkenBlick.Services
 
             Debug.WriteLine("[MkvWriterService] StopAsync() aufgerufen. Signalisiere Abbruch...");
             _cts?.Cancel();
+            _frameQueue.CompleteAdding(); // Signalisiert dem Konsumenten, dass keine Elemente mehr kommen
 
             try
             {
@@ -67,7 +86,6 @@ namespace BalkenBlick.Services
             catch (OperationCanceledException)
             {
                 Debug.WriteLine("[MkvWriterService] OperationCanceledException beim Warten auf _writeTask abgefangen.");
-                // Erwünscht beim Abbrechen
             }
             finally
             {
@@ -83,12 +101,9 @@ namespace BalkenBlick.Services
             Debug.WriteLine("[MkvWriterService] WriteLoopAsync gestartet.");
             VideoWriter? videoWriter = null;
 
-            // Pfad aus den EventSettings abrufen (passe den Property-Namen an, falls er in deiner EventSettings.cs anders heißt, z.B. FilePath)
             string? filePath = _eventSettings.EventPath;
+            filePath = Path.Combine(filePath ?? string.Empty, $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
 
-            filePath = Path.Combine(filePath, $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
-
-            // Sicherstellen, dass das übergeordnete Zielverzeichnis existiert
             var directory = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
@@ -96,99 +111,70 @@ namespace BalkenBlick.Services
                 Debug.WriteLine($"[MkvWriterService] Zielverzeichnis erstellt: {directory}");
             }
 
-            int fps = 30; // Kann bei Bedarf an die Kamera-Framerate angepasst werden
-            bool isInitialized = istInitializedHelper(false); // Lokaler Status
+            int fps = 30;
+            bool isInitialized = false;
 
             try
             {
-                while (!cancellationToken.IsCancellationRequested)
+                // Wartet blockierungsfrei auf neue Elemente in der Queue
+                foreach (var frame in _frameQueue.GetConsumingEnumerable(cancellationToken))
                 {
-                    var items = _frameProvider.GetBufferedItems();
-                    if (items.Count == 0)
+                    if (frame.Empty())
                     {
-                        // Debug.WriteLine("[MkvWriterService] Keine Frames im Puffer, warte..."); // Optional, kann Log fluten
-                        await Task.Delay(20, cancellationToken);
+                        frame.Dispose();
                         continue;
                     }
 
-                    Debug.WriteLine($"[MkvWriterService] {items.Count} Frames aus dem Puffer erhalten.");
-
-                    // VideoWriter beim ersten verfügbaren Frame initialisieren (Größenermittlung)
+                    // VideoWriter beim ersten Frame initialisieren
                     if (!isInitialized)
                     {
-                        var firstFrame = items[0].Frame;
-                        if (firstFrame.Empty())
-                        {
-                            Debug.WriteLine("[MkvWriterService] Erster Frame war leer. Überspringe Initialisierung für diesen Durchlauf.");
-                            foreach (var item in items) { item.Frame.Dispose(); }
-                            await Task.Delay(10, cancellationToken);
-                            continue;
-                        }
-
-                        var frameSize = new Size(firstFrame.Width, firstFrame.Height);
+                        var frameSize = new Size(frame.Width, frame.Height);
                         Debug.WriteLine($"[MkvWriterService] Initialisiere VideoWriter mit Auflösung: {frameSize.Width}x{frameSize.Height}, FPS: {fps}");
 
-                        // FourCC für MKV (X264 oder H264 wird meistens unterstützt)
                         int fourcc = VideoWriter.FourCC('X', '2', '6', '4');
-
                         videoWriter = new VideoWriter(filePath, fourcc, fps, frameSize, isColor: true);
 
-                        // Fallback auf MJPG, falls der Codec auf dem System nicht verfügbar ist
                         if (!videoWriter.IsOpened())
                         {
                             Debug.WriteLine("[MkvWriterService] X264 Codec fehlgeschlagen. Versuche Fallback auf MJPG...");
                             fourcc = VideoWriter.FourCC('M', 'J', 'P', 'G');
                             videoWriter.Open(filePath, fourcc, fps, frameSize, isColor: true);
-
-                            if (!videoWriter.IsOpened())
-                            {
-                                Debug.WriteLine("[MkvWriterService] FEHLER: Konnte VideoWriter weder mit X264 noch mit MJPG öffnen!");
-                            }
-                            else
-                            {
-                                Debug.WriteLine("[MkvWriterService] VideoWriter erfolgreich mit MJPG-Codec geöffnet.");
-                            }
-                        }
-                        else
-                        {
-                            Debug.WriteLine("[MkvWriterService] VideoWriter erfolgreich mit X264-Codec geöffnet.");
                         }
 
                         isInitialized = true;
                     }
 
-                    // Frames in die Videodatei schreiben und Speicher direkt freigeben
-                    int writtenCount = 0;
-                    foreach (var item in items)
+                    // Frame schreiben und sofort aufräumen
+                    if (videoWriter != null && videoWriter.IsOpened())
                     {
-                        if (videoWriter != null && videoWriter.IsOpened() && !item.Frame.Empty())
-                        {
-                            videoWriter.Write(item.Frame);
-                            writtenCount++;
-                        }
-                        item.Frame.Dispose(); // Wichtig gegen Memory Leaks
+                        videoWriter.Write(frame);
                     }
-                    Debug.WriteLine($"[MkvWriterService] {writtenCount} Frames erfolgreich in den VideoWriter geschrieben.");
-
-                    // Kurze Pause, um die CPU-Last zu optimieren
-                    await Task.Delay(20, cancellationToken);
+                    frame.Dispose();
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                // Erwünscht beim Beenden
+            }
+            catch (Exception ex)
             {
                 Debug.WriteLine($"[MkvWriterService] FEHLER in WriteLoopAsync: {ex.Message}\nStacktrace: {ex.StackTrace}");
-                // Hier ggf. Logging einfügen
             }
             finally
             {
-                Debug.WriteLine("[MkvWriterService] Räume VideoWriter auf (Release & Dispose)...");
+                Debug.WriteLine("[MkvWriterService] Räume verbleibende Frames und VideoWriter auf...");
+
+                // Restliche Frames in der Queue freigeben, falls welche übrig sind
+                while (_frameQueue.TryTake(out var remainingFrame))
+                {
+                    remainingFrame?.Dispose();
+                }
+
                 videoWriter?.Release();
                 videoWriter?.Dispose();
                 Debug.WriteLine("[MkvWriterService] WriteLoopAsync beendet.");
             }
         }
-
-        private bool istInitializedHelper(bool value) => value;
 
         public void Dispose()
         {
@@ -196,6 +182,7 @@ namespace BalkenBlick.Services
 
             Debug.WriteLine("[MkvWriterService] Dispose() aufgerufen.");
             StopAsync().GetAwaiter().GetResult();
+            _frameQueue.Dispose();
             _disposed = true;
             Debug.WriteLine("[MkvWriterService] Dispose() abgeschlossen.");
         }
