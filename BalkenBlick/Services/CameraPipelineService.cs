@@ -45,7 +45,7 @@ namespace BalkenBlick.Services
 
             // Sub-Services initialisieren
             _frameCapture = new FrameCapture(_cameraDetails);
-            _motionDetection = new MotionDetection(history: 500, varThreshold: 16, motionPixelThreshold: 500.0);
+            _motionDetection = new MotionDetection(_appSettingsService);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
 
             // MkvWriterService benötigt keinen FrameProvider mehr im Konstruktor

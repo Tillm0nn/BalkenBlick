@@ -117,7 +117,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails);
+        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails, _appSettingsService);
 
         var settingsWindow = new CameraSettingsWindow
         {

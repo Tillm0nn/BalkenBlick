@@ -19,6 +19,8 @@
                    FontWeight="Bold" 
                    Margin="0,0,0,12"/>
 
+
+        <TextBlock Grid.Row="1" Text="Kamera" FontWeight="Bold" Margin="0,0,0,4" />
         <!-- 3. Dropdowns für Auflösung und FPS nebeneinander -->
         <Grid Grid.Row="2" ColumnDefinitions="*,12,110" Margin="0,0,0,8">
             
@@ -54,6 +56,35 @@
                 </ComboBox>
             </StackPanel>
         </Grid>
+
+      <TextBlock Grid.Row="3" Text="Bewegungserkennung" FontWeight="Bold" Margin="0,0,0,4" />
+      <StackPanel Grid.Row="4" Orientation="Horizontal">
+          <NumericUpDown 
+              Value="{Binding Settings.MotionVarThreshold}"
+              Minimum="0"
+              Maximum="9999"
+              FormatString="0"
+              ShowButtonSpinner="False"
+              PlaceholderText="16"
+              />
+          <NumericUpDown 
+              Value="{Binding Settings.MotionHistoryFramesCount}"
+              Minimum="0"
+              Maximum="9999"
+              FormatString="0"
+              ShowButtonSpinner="False"
+              PlaceholderText="16"
+              />
+          <NumericUpDown 
+              Value="{Binding Settings.MotionPixelThreshold}"
+              Minimum="0"
+              Maximum="9999"
+              FormatString="0"
+              ShowButtonSpinner="False"
+              PlaceholderText="16"
+              />
+      </StackPanel>
+
 
         <!-- 5. Untere Button-Leiste -->
         <StackPanel Grid.Row="5" 
