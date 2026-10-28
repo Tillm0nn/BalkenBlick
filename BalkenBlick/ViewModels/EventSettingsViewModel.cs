@@ -1,5 +1,6 @@
 ﻿using BalkenBlick.Models;
 using BalkenBlick.Services; // Namespace deines Services
+using BalkenBlick.Services.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;

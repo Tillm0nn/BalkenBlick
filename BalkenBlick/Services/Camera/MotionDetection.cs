@@ -1,8 +1,9 @@
 ﻿using System;
 using BalkenBlick.Models;
+using BalkenBlick.Services.Settings;
 using OpenCvSharp;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Camera
 {
     public class MotionDetection : IDisposable
     {

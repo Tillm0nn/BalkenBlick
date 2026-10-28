@@ -4,21 +4,21 @@ using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using BalkenBlick.Models;
-using BalkenBlick.Services;
+using BalkenBlick.Services.Settings;
+using BalkenBlick.Services.Camera.Interfaces;
 
 namespace BalkenBlick.ViewModels
 {
     public partial class CameraRecordingViewModel : ObservableObject, IDisposable
     {
-        private readonly CameraPipelineService _pipelineService;
+        private readonly ICameraPipelineService _pipelineService;
 
         [ObservableProperty]
         private bool _isRecording;
 
-        public CameraRecordingViewModel(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
+        public CameraRecordingViewModel(ICameraPipelineService pipelineService)
         {
-            // Pipeline-Service mit den benötigten Parametern initialisieren
-            _pipelineService = new CameraPipelineService(cameraDetails, eventSettings, appSettingsService);
+            _pipelineService = pipelineService ?? throw new ArgumentNullException(nameof(pipelineService));
         }
 
         /// <summary>

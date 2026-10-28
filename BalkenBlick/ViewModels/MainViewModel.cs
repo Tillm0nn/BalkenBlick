@@ -1,7 +1,8 @@
 ﻿using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using BalkenBlick.Models;
-using BalkenBlick.Services;
+using BalkenBlick.Services.Camera.Interfaces;
+using BalkenBlick.Services.Settings;
 using BalkenBlick.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -45,18 +46,23 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
 
+    private readonly Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService> _pipelineFactory;
     //======================================================
     //Konstruktor
     //======================================================
-    public MainViewModel(EventSettingsViewModel eventSettingsVm, IAppSettingsService appSettingsService, ICameraDisplayService cameraDisplayService)
+    public MainViewModel(
+        EventSettingsViewModel eventSettingsVm,
+        IAppSettingsService appSettingsService,
+        ICameraDisplayService cameraDisplayService,
+        Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService> pipelineFactory)
     {
         _appSettingsService = appSettingsService;
-
         // Einstellungen direkt beim App-Start asynchron laden
-        _ = _appSettingsService.LoadSettingsAsync();
+        _appSettingsService.LoadSettingsAsync();
 
-        CameraDisplayService = cameraDisplayService ?? throw new ArgumentNullException(nameof(cameraDisplayService));
+        CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
+        _pipelineFactory = pipelineFactory;
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
@@ -71,10 +77,13 @@ public partial class MainViewModel : ViewModelBase
             // 1. Hole das EventSettingsModel direkt aus deinem EventSettingsVm
             var eventSettingsModel = _eventSettingsVm.EventSettingsModel ?? new EventSettingsModel();
 
-            // 2. Erstelle das CameraRecordingViewModel mit der Kamera und den Event-Einstellungen
-            CameraRecordingVm = new CameraRecordingViewModel(value, eventSettingsModel, _appSettingsService);
+            // 2. Erstelle den Pipeline-Service über die Factory
+            var pipelineService = _pipelineFactory(value, eventSettingsModel);
 
-            // 3. UI benachrichtigen, dass sich die Property geändert hat
+            // 3. Erstelle das CameraRecordingViewModel mit der Kamera und den Event-Einstellungen
+            CameraRecordingVm = new CameraRecordingViewModel(pipelineService);
+
+            // 4. UI benachrichtigen, dass sich die Property geändert hat
             OnPropertyChanged(nameof(CameraRecordingVm));
         }
     }

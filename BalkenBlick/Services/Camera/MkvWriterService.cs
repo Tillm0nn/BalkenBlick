@@ -7,7 +7,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Camera
 {
     public class MkvWriterService : IDisposable
     {

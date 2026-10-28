@@ -1,7 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using BalkenBlick.Models;
 using BalkenBlick.Services;
+using BalkenBlick.Services.Camera;
+using BalkenBlick.Services.Camera.Interfaces;
+using BalkenBlick.Services.Settings;
 using BalkenBlick.ViewModels;
 using BalkenBlick.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +32,12 @@ public partial class App : Application
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
+        collection.AddTransient<Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService>>(provider =>
+            (cameraDetails, eventSettings) => new CameraPipelineService(
+            cameraDetails,
+            eventSettings,
+            provider.GetRequiredService<IAppSettingsService>()
+        ));
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteManagementViewModel>();

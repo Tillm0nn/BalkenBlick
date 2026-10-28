@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using OpenCvSharp;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Camera
 {
     public class MotionFrameItem
     {

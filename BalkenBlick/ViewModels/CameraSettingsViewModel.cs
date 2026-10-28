@@ -1,5 +1,5 @@
 ﻿using BalkenBlick.Models;
-using BalkenBlick.Services;
+using BalkenBlick.Services.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;

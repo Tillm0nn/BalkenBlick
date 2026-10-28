@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Camera.Interfaces
 {
     public interface ICameraDisplayService : INotifyPropertyChanged
     {

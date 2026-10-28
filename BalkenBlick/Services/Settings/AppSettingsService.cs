@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using BalkenBlick.Models;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Settings
 {
     public class AppSettingsService : IAppSettingsService
     {

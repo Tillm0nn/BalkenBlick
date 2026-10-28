@@ -5,10 +5,12 @@ using System.Threading.Tasks;
 using OpenCvSharp;
 using BalkenBlick.Models;
 using System.Diagnostics;
+using BalkenBlick.Services.Settings;
+using BalkenBlick.Services.Camera.Interfaces;
 
-namespace BalkenBlick.Services
+namespace BalkenBlick.Services.Camera
 {
-    public class CameraPipelineService : IDisposable
+    public class CameraPipelineService : ICameraPipelineService
     {
         private readonly IAppSettingsService _appSettingsService;
         private readonly CameraDeviceInfo _cameraDetails;
@@ -47,8 +49,6 @@ namespace BalkenBlick.Services
             _frameCapture = new FrameCapture(_cameraDetails);
             _motionDetection = new MotionDetection(_appSettingsService);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
-
-            // MkvWriterService benötigt keinen FrameProvider mehr im Konstruktor
             _mkvWriterService = new MkvWriterService(_eventSettings);
         }
 
@@ -57,14 +57,10 @@ namespace BalkenBlick.Services
         /// </summary>
         public void Start()
         {
-            if (IsRunning)
-            {
-                return;
-            }
+            if (IsRunning) return;
 
             // 1. FrameCapture im Hintergrund starten
             _frameCapture.Start();
-
             // 2. MkvWriterService starten, der die übergebenen Frames in die .mkv schreibt
             _mkvWriterService.Start();
 
@@ -78,10 +74,7 @@ namespace BalkenBlick.Services
         /// </summary>
         public async Task StopAsync()
         {
-            if (!IsRunning)
-            {
-                return;
-            }
+            if (!IsRunning) return;
 
             _cts?.Cancel();
 

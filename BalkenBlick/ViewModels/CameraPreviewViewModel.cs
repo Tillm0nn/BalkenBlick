@@ -1,5 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using BalkenBlick.Services;
+using BalkenBlick.Services.Camera.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;
@@ -12,11 +13,11 @@ namespace BalkenBlick.ViewModels;
 
 public partial class CameraPreviewViewModel : ObservableObject, IDisposable
 {
-    private readonly CameraDisplayService _cameraDisplayService;
+    private readonly ICameraDisplayService _cameraDisplayService;
     private VideoCapture? _capture;
     private CancellationTokenSource? _cts;
 
-    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps, CameraDisplayService cameraDisplayService)
+    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps, ICameraDisplayService cameraDisplayService)
     {
         _cameraDisplayService = cameraDisplayService;
         _cts = new CancellationTokenSource();
