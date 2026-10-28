@@ -34,7 +34,7 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     // Kamera & Display Services 
     //======================================================
-    public CameraDisplayService CameraDisplayService { get; }
+    public ICameraDisplayService CameraDisplayService { get; }
 
     [ObservableProperty]
     private int? _activeCameraIndex;
@@ -48,14 +48,14 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     //Konstruktor
     //======================================================
-    public MainViewModel(EventSettingsViewModel eventSettingsVm, IAppSettingsService appSettingsService, CameraDisplayService? cameraDisplayService = null)
+    public MainViewModel(EventSettingsViewModel eventSettingsVm, IAppSettingsService appSettingsService, ICameraDisplayService cameraDisplayService)
     {
         _appSettingsService = appSettingsService;
 
         // Einstellungen direkt beim App-Start asynchron laden
         _ = _appSettingsService.LoadSettingsAsync();
 
-        CameraDisplayService = cameraDisplayService ?? new CameraDisplayService();
+        CameraDisplayService = cameraDisplayService ?? throw new ArgumentNullException(nameof(cameraDisplayService));
         _eventSettingsVm = eventSettingsVm;
     }
 

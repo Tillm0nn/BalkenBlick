@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BalkenBlick.Services
 {
-    public partial class CameraDisplayService : ObservableObject
+    public partial class CameraDisplayService : ObservableObject, ICameraDisplayService
     {
         [ObservableProperty]
         private Bitmap? _currentUiFrame;

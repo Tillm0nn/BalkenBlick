@@ -12,7 +12,6 @@ namespace BalkenBlick.ViewModels
     {
         private readonly CameraPipelineService _pipelineService;
 
-
         [ObservableProperty]
         private bool _isRecording;
 

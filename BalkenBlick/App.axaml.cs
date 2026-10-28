@@ -24,13 +24,21 @@ public partial class App : Application
         var collection = new ServiceCollection();
 
         // Services registrieren
-        collection.AddTransient<IEventService, EventService>();
-        collection.AddSingleton<IDialogService, DialogService>();
+        collection.AddSingleton<IEventService, EventService>();
+        collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
+        collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
-        collection.AddTransient<MainViewModel>();
+        collection.AddTransient<AthleteManagementViewModel>();
+        collection.AddTransient<CameraPreviewViewModel>();
+        collection.AddTransient<CameraRecordingViewModel>();
+        collection.AddTransient<CameraSelectorViewModel>();
+        collection.AddTransient<CameraSettingsViewModel>();
+        collection.AddTransient<EventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
+        collection.AddTransient<MainViewModel>();
+        collection.AddTransient<ViewModelBase>();
 
         // Container bauen
         Services = collection.BuildServiceProvider();

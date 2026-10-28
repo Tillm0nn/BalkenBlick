@@ -16,9 +16,9 @@ namespace BalkenBlick.Models
         //=====================
 
         //Bewegungserkennungs Einstellungen
-        public double MotionPixelThreshold { get; set; } = 500; // Wie viele Pixel sich ändern müssen, damit es als Bewegung zählt
-        public int MotionHistoryFramesCount { get; set; } = 500; // Wie viele Frames als History verwendet werden
-        public double MotionVarThreshold { get; set; } = 16; //Ab wann ein einzelnes Pixel als geändert angesehen wird
+        public double MotionPixelThreshold { get; set; } = 1000 ; // Wie viele Pixel sich ändern müssen, damit es als Bewegung zählt Empfehlung 500 - 2.000
+        public int MotionHistoryFramesCount { get; set; } = 50; // Wie viele Frames als History verwendet werden Empfehlung 30-50
+        public double MotionVarThreshold { get; set; } = 25; //Ab wann ein einzelnes Pixel als geändert angesehen wird EMpfehlung 25-35
 
         //Frames vor / Nach erkannter Bewegung die gespeichert werden
         public byte PreRollFrames { get; set; } = 0;

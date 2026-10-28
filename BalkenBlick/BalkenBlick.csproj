@@ -28,4 +28,8 @@
     <PackageReference Include="OpenCvSharp5.official.runtime.linux-x64" Version="5.0.0.20261018" />
     <PackageReference Include="OpenCvSharp5.runtime.win" Version="5.0.0.20261018" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Services\Camera\" />
+  </ItemGroup>
 </Project>
