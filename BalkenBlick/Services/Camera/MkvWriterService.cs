@@ -1,4 +1,5 @@
 ﻿using BalkenBlick.Models;
+using BalkenBlick.Services.Camera.Interfaces;
 using OpenCvSharp;
 using System;
 using System.Collections.Concurrent;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
 {
-    public class MkvWriterService : IDisposable
+    public class MkvWriterService : IMkvWriterService, IDisposable
     {
         private readonly EventSettingsModel _eventSettings;
         private readonly BlockingCollection<Mat> _frameQueue = new(new ConcurrentQueue<Mat>());

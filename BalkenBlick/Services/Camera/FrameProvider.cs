@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using BalkenBlick.Services.Camera.Interfaces;
 using OpenCvSharp;
 
 namespace BalkenBlick.Services.Camera
@@ -12,7 +13,7 @@ namespace BalkenBlick.Services.Camera
         public Int32 FrameNumber { get; set; }
     }
 
-    public class FrameProvider : IDisposable
+    public class FrameProvider : IFrameProvider, IDisposable
     {
         private readonly int _maxBufferSize;
         private readonly List<MotionFrameItem> _buffer;

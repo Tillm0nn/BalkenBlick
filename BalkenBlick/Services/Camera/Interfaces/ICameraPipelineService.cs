@@ -7,7 +7,7 @@ namespace BalkenBlick.Services.Camera.Interfaces
     {
         bool IsRunning { get; }
         FrameProvider FrameProvider { get; }
-        MkvWriterService MkvWriterService { get; }
+        IMkvWriterService MkvWriterService { get; }
 
         event EventHandler<MotionFrameItem>? MotionDetected;
 

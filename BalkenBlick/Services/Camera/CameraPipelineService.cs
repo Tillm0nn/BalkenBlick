@@ -7,6 +7,7 @@ using BalkenBlick.Models;
 using System.Diagnostics;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.Services.Camera.Interfaces;
+using BalkenBlick.Camera.Interfaces;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -15,10 +16,10 @@ namespace BalkenBlick.Services.Camera
         private readonly IAppSettingsService _appSettingsService;
         private readonly CameraDeviceInfo _cameraDetails;
         private readonly EventSettingsModel _eventSettings;
-        private readonly FrameCapture _frameCapture;
-        private readonly MotionDetection _motionDetection;
-        private readonly FrameProvider _frameProvider;
-        private readonly MkvWriterService _mkvWriterService;
+        private readonly IFrameCapture _frameCapture;
+        private readonly IMotionDetection _motionDetection;
+        private readonly IFrameProvider _frameProvider;
+        private readonly IMkvWriterService _mkvWriterService;
 
         private int _frameCounter = 0; // Fortlaufende Nummer für Frames
 
@@ -36,8 +37,8 @@ namespace BalkenBlick.Services.Camera
         public bool IsRunning => _pipelineTask != null && !_pipelineTask.IsCompleted;
 
         // Öffentlicher Zugriff auf den FrameProvider und den MkvWriterService
-        public FrameProvider FrameProvider => _frameProvider;
-        public MkvWriterService MkvWriterService => _mkvWriterService;
+        public IFrameProvider FrameProvider => _frameProvider;
+        public IMkvWriterService MkvWriterService => _mkvWriterService;
 
         public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
         {

@@ -1,11 +1,12 @@
 ﻿using System;
 using BalkenBlick.Models;
+using BalkenBlick.Services.Camera.Interfaces;
 using BalkenBlick.Services.Settings;
 using OpenCvSharp;
 
 namespace BalkenBlick.Services.Camera
 {
-    public class MotionDetection : IDisposable
+    public class MotionDetection : IMotionDetection, IDisposable
     {
         private readonly IAppSettingsService _appSettingsService;
         private readonly BackgroundSubtractorMOG2? _mog2;
