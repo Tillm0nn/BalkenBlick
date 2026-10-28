@@ -20,6 +20,10 @@ namespace BalkenBlick.Services
 
         private int _frameCounter = 0; // Fortlaufende Nummer für Frames
 
+        // NEU: Zustandsvariablen für Pre-/Post-Roll und Duplikatsvermeidung
+        private int _postRollCounter = 0;
+        private readonly HashSet<int> _enqueuedFrameNumbers = new();
+
         private CancellationTokenSource? _cts;
         private Task? _pipelineTask;
         private bool _disposed;
@@ -35,8 +39,7 @@ namespace BalkenBlick.Services
 
         public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
         {
-            _appSettingsService = appSettingsService;
-
+            _appSettingsService = appSettingsService ?? throw new ArgumentNullException(nameof(appSettingsService));
             _cameraDetails = cameraDetails ?? throw new ArgumentNullException(nameof(cameraDetails));
             _eventSettings = eventSettings ?? throw new ArgumentNullException(nameof(eventSettings));
 
@@ -45,7 +48,7 @@ namespace BalkenBlick.Services
             _motionDetection = new MotionDetection(history: 500, varThreshold: 16, motionPixelThreshold: 500.0);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
 
-            // GEÄNDERT: MkvWriterService benötigt keinen FrameProvider mehr im Konstruktor
+            // MkvWriterService benötigt keinen FrameProvider mehr im Konstruktor
             _mkvWriterService = new MkvWriterService(_eventSettings);
         }
 
@@ -145,13 +148,57 @@ namespace BalkenBlick.Services
                     // Fortlaufende Nummer für dieses Frame generieren
                     Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
 
-                    // 1. In den 100er-RAM-Puffer (FrameProvider) für die UI einspeisen[cite: 1]
+                    // 1. In den RAM-Puffer (FrameProvider) für die UI einspeisen[cite: 1]
                     _frameProvider.AddFrame(currentFrame, hasMotion, currentFrameNumber);
 
-                    // 2. NEU/GEÄNDERT: Filter-Logik – Übergebe das Frame nur an den Writer, wenn hasMotion == true ist
+                    // Konfiguration für Pre- und Post-Roll auslesen (als Frame-Anzahl)
+                    int preRollFrames = _appSettingsService?.CurrentSettings?.PreRollFrames ?? 0;
+                    int postRollFrames = _appSettingsService?.CurrentSettings?.PostRollFrames ?? 0;
+
+                    bool shouldRecord = false;
+
+                    // 2. Pre-Roll & Bewegungs-Logik
                     if (hasMotion)
                     {
-                        _mkvWriterService.EnqueueFrame(currentFrame);
+                        shouldRecord = true;
+                        _postRollCounter = postRollFrames; // Post-Roll-Zähler bei neuer Bewegung auffrischen
+
+                        // Pre-Roll: Hole die letzten X gepufferten Frames aus dem FrameProvider[cite: 1]
+                        var bufferedItems = _frameProvider.GetBufferedItems();
+                        int startIndex = Math.Max(0, bufferedItems.Count - 1 - preRollFrames);
+
+                        for (int i = startIndex; i < bufferedItems.Count; i++)
+                        {
+                            var bufferedItem = bufferedItems[i];
+                            // Duplikate im Writer verhindern
+                            if (!_enqueuedFrameNumbers.Contains(bufferedItem.FrameNumber))
+                            {
+                                _mkvWriterService.EnqueueFrame(bufferedItem.Frame);
+                                _enqueuedFrameNumbers.Add(bufferedItem.FrameNumber);
+                            }
+                        }
+                    }
+                    else if (_postRollCounter > 0)
+                    {
+                        // Post-Roll-Phase aktiv nach einer Bewegung
+                        shouldRecord = true;
+                        _postRollCounter--;
+                    }
+
+                    // 3. Aktuelles Frame an den Writer übergeben, wenn es Teil der Aufnahme ist
+                    if (shouldRecord)
+                    {
+                        if (!_enqueuedFrameNumbers.Contains(currentFrameNumber))
+                        {
+                            _mkvWriterService.EnqueueFrame(currentFrame);
+                            _enqueuedFrameNumbers.Add(currentFrameNumber);
+                        }
+                    }
+
+                    // HashSet bereinigen, damit es nicht unendlich wächst
+                    if (_enqueuedFrameNumbers.Count > 2000)
+                    {
+                        _enqueuedFrameNumbers.Clear();
                     }
 
                     // Optional: Event feuern, wenn Bewegung erkannt wurde
@@ -167,11 +214,7 @@ namespace BalkenBlick.Services
                     // Temporäre Bewegungsmaske freigeben
                     mask.Dispose();
 
-                    // Das Original-`currentFrame` wird nach der Nutzung nicht mehr direkt disposed, 
-                    // da `_frameProvider.AddFrame` bereits ein internes `.Clone()` für den Puffer macht[cite: 1] 
-                    // und `_mkvWriterService.EnqueueFrame` ebenfalls ein `.Clone()` durchführt.
-                    // WICHTIG: Das lokale `currentFrame` muss hier am Ende des Loops freigegeben werden,
-                    // da AddFrame und EnqueueFrame jeweils eigene Klone anlegen!
+                    // Lokales currentFrame freigeben, da FrameProvider und MkvWriterService eigene Klone anlegen[cite: 1]
                     currentFrame.Dispose();
                 }
                 catch (OperationCanceledException)
