@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera.Interfaces
@@ -6,8 +7,10 @@ namespace BalkenBlick.Services.Camera.Interfaces
     public interface ICameraPipelineService : IDisposable
     {
         bool IsRunning { get; }
-        FrameProvider FrameProvider { get; }
+        IFrameProvider FrameProvider { get; }
         IMkvWriterService MkvWriterService { get; }
+
+        IReadOnlyDictionary<long, long> FrameIndexMap { get; }
 
         event EventHandler<MotionFrameItem>? MotionDetected;
 

@@ -23,7 +23,7 @@ namespace BalkenBlick.Services.Camera
 
         private int _frameCounter = 0; // Fortlaufende Nummer für Frames
 
-        // NEU: Zustandsvariablen für Pre-/Post-Roll und Duplikatsvermeidung
+        // Zustandsvariablen für Pre-/Post-Roll und Duplikatsvermeidung
         private int _postRollCounter = 0;
         private readonly HashSet<int> _enqueuedFrameNumbers = new();
 
@@ -39,6 +39,24 @@ namespace BalkenBlick.Services.Camera
         // Öffentlicher Zugriff auf den FrameProvider und den MkvWriterService
         public IFrameProvider FrameProvider => _frameProvider;
         public IMkvWriterService MkvWriterService => _mkvWriterService;
+
+        // Index-Tabelle (GlobalFrameNumber -> MKV-Frame-Index)
+        private readonly Dictionary<long, long> _frameIndexMap = new();
+        private long _mkvFrameIndex = 0;
+
+        /// <summary>
+        /// Methode zum Abfragen der IndexMap für öffentlichen Zugriff
+        /// </summary>
+        public IReadOnlyDictionary<long, long> FrameIndexMap
+        {
+            get
+            {
+                lock (_frameIndexMap)
+                {
+                    return new Dictionary<long, long>(_frameIndexMap);
+                }
+            }
+        }
 
         public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
         {
@@ -186,6 +204,11 @@ namespace BalkenBlick.Services.Camera
                         {
                             _mkvWriterService.EnqueueFrame(currentFrame);
                             _enqueuedFrameNumbers.Add(currentFrameNumber);
+
+                            lock (_frameIndexMap)
+                            {
+                                _frameIndexMap[currentFrameNumber] = _mkvFrameIndex++;
+                            }
                         }
                     }
 
