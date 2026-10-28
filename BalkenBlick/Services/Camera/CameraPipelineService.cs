@@ -58,7 +58,10 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
-        public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService, IEventSettingsService eventSettingsService)
+        public CameraPipelineService(
+            CameraDeviceInfo cameraDetails,
+            IAppSettingsService appSettingsService,
+            IEventSettingsService eventSettingsService)
         {
             _appSettingsService = appSettingsService ?? throw new ArgumentNullException(nameof(appSettingsService));
             _cameraDetails = cameraDetails ?? throw new ArgumentNullException(nameof(cameraDetails));
@@ -69,8 +72,7 @@ namespace BalkenBlick.Services.Camera
             _motionDetection = new MotionDetection(_appSettingsService);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
 
-            var eventModel = _eventSettingsService.CurrentEvent ?? new EventSettingsModel();
-            _mkvWriterService = new MkvWriterService(eventModel);
+            _mkvWriterService = new MkvWriterService(_eventSettingsService);
         }
 
         /// <summary>

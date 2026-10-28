@@ -8,11 +8,13 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
+using BalkenBlick.Services.Settings;
+
 namespace BalkenBlick.Services.Camera
 {
     public class MkvWriterService : IMkvWriterService, IDisposable
     {
-        private readonly EventSettingsModel _eventSettings;
+        private readonly IEventSettingsService _eventSettingsService;
         private readonly BlockingCollection<Mat> _frameQueue = new(new ConcurrentQueue<Mat>());
 
         private CancellationTokenSource? _cts;
@@ -21,9 +23,9 @@ namespace BalkenBlick.Services.Camera
 
         public bool IsRunning => _writeTask != null && !_writeTask.IsCompleted;
 
-        public MkvWriterService(EventSettingsModel eventSettings)
+        public MkvWriterService(IEventSettingsService eventSettingsService)
         {
-            _eventSettings = eventSettings ?? throw new ArgumentNullException(nameof(eventSettings));
+            _eventSettingsService = eventSettingsService ?? throw new ArgumentNullException(nameof(eventSettingsService));
             Debug.WriteLine("[MkvWriterService] Service wurde instanziiert.");
         }
 
@@ -102,8 +104,10 @@ namespace BalkenBlick.Services.Camera
             Debug.WriteLine("[MkvWriterService] WriteLoopAsync gestartet.");
             VideoWriter? videoWriter = null;
 
-            string? filePath = _eventSettings.EventPath;
-            filePath = Path.Combine(filePath ?? string.Empty, $"frames.mkv");
+            // Direkt aus dem zentralen Service das aktuelle Event und dessen Pfad auslesen
+            string? filePath = _eventSettingsService.CurrentEvent?.EventPath;
+            filePath = Path.Combine(filePath ?? string.Empty, "frames.mkv");
+            Debug.WriteLine($"Frames werden in {filePath} gespeichert!");
 
             var directory = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))

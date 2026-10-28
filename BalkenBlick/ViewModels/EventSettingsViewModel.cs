@@ -66,5 +66,22 @@ namespace BalkenBlick.ViewModels
             inputViewModel.CloseAction = () => inputWindow.Close();
             inputWindow.Show();
         }
+        [RelayCommand]
+        private void OpenEvent()
+        {
+            // Logik zum Öffnen
+        }
+
+        [RelayCommand]
+        private void SaveEvent()
+        {
+            // Logik zum Speichern
+        }
+
+        [RelayCommand]
+        private void SaveAndExitEvent()
+        {
+            // Logik zum Beenden des Events
+        }
     }
 }

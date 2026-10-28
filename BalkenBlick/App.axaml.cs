@@ -32,6 +32,7 @@ public partial class App : Application
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
+        collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();
         collection.AddTransient<Func<CameraDeviceInfo, ICameraPipelineService>>(provider => cameraDetails =>
         {
             return ActivatorUtilities.CreateInstance<CameraPipelineService>(provider, cameraDetails);
@@ -46,7 +47,6 @@ public partial class App : Application
         collection.AddTransient<EventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
         collection.AddTransient<MainViewModel>();
-        collection.AddTransient<ViewModelBase>();
 
         // Container bauen
         Services = collection.BuildServiceProvider();

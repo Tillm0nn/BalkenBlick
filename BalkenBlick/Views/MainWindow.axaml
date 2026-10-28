@@ -41,7 +41,7 @@
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
                 <MenuItem Header="Öffnen" Command="{Binding EventSettingsVm.OpenEventCommand}" />
                 <MenuItem Header="Speichern" Command="{Binding EventSettingsVm.SaveEventCommand}" />
-                <MenuItem Header="Verzeichnis wählen..." Command="{Binding EventSettingsVm.ChooseDirectoryCommand}" IsEnabled="{Binding !EventSettingsVm.HasEventKontext}"/>
+                <MenuItem Header="Verzeichnis wählen..." Command="{Binding EventSettingsVm.ChooseDirectoryCommand}" IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
                 <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.SaveAndExitEventCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
@@ -69,16 +69,16 @@
                         <ToggleButton x:Name="PreviewToggleButton"
                                       Content="Preview"
                                       IsChecked="{Binding IsPreviewActive}"
-                                      IsEnabled="{Binding !EventSettingsVm.HasEventKontext}"
+                                      IsEnabled="{Binding !EventSettingsVm.HasEventContext}"
                                       />
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="Recording"
                                       IsChecked="{Binding CameraRecordingVm.IsRecording}"
-                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       />
                         <ToggleButton x:Name="FollowTailToggleButton"
                                       Content="Follow Tail"
-                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       />
                         <NumericUpDown x:Name="BibSelectionBox"
                                        Value="{Binding AthleteVm.ActiveBibInputBox}"
@@ -87,7 +87,7 @@
                                        FormatString="0"
                                        ShowButtonSpinner="False"
                                        PlaceholderText="Bib"
-                                       IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                        />
                     </StackPanel>
 
@@ -96,7 +96,7 @@
                     <!-- 3. Rechtsbündige Elemente -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <TextBlock Text="{Binding ActiveCameraDisplay}"/>
-                        <TextBlock Text="{Binding EventSettingsVm.HasEventKontext}"/>
+                        <TextBlock Text="{Binding EventSettingsVm.HasEventContext}"/>
                         <TextBlock Text="{Binding EventSettingsVm.CurrentEventNameDisplay}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -116,12 +116,12 @@
                                 <Button Content="Neu"
                                         Command="{Binding AthleteVm.AddAthleteCommand}"
                                         Classes="Bordered"
-                                        IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                         />
                                 <Button Content="Löschen"
                                         Command="{Binding AthleteVm.RemoveAthleteCommand}"
                                         Classes="Bordered"
-                                        IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                         />    
                             </StackPanel>
 
@@ -131,7 +131,7 @@
                                       GridLinesVisibility="All"
                                       ItemsSource="{Binding AthleteVm.Athletes}"
                                       SelectedItem="{Binding AthleteVm.SelectedAthlete}"
-                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding SequenceNumber}" IsReadOnly="True" Width="55" />
@@ -151,14 +151,14 @@
                                     Content="Löschen" Classes="Bordered"
                                     HorizontalAlignment="Left"
                                     Margin="0,4,0,0"
-                                    IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                    IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                     />
 
                             <DataGrid x:Name="AttemptsGrid"
                                       IsReadOnly="True"
                                       GridLinesVisibility="All"
                                       ItemsSource="{Binding AthleteVm.SelectedAthlete.Attempts}"
-                                      IsEnabled="{Binding EventSettingsVm.HasEventKontext}"
+                                      IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding AttemptNumber}" IsReadOnly="True" Width="55" />
