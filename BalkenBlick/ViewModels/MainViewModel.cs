@@ -72,7 +72,7 @@ public partial class MainViewModel : ViewModelBase
             var eventSettingsModel = _eventSettingsVm.EventSettingsModel ?? new EventSettingsModel();
 
             // 2. Erstelle das CameraRecordingViewModel mit der Kamera und den Event-Einstellungen
-            CameraRecordingVm = new CameraRecordingViewModel(value, eventSettingsModel);
+            CameraRecordingVm = new CameraRecordingViewModel(value, eventSettingsModel, _appSettingsService);
 
             // 3. UI benachrichtigen, dass sich die Property geändert hat
             OnPropertyChanged(nameof(CameraRecordingVm));

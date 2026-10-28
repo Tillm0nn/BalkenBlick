@@ -14,7 +14,7 @@ namespace BalkenBlick.Models
         //=====================
         //Kamera
         //=====================
-        public byte PreRollFrames { get; set; } = 5;
-        public byte PostRollFrames { get; set; } = 5;
+        public byte PreRollFrames { get; set; } = 0;
+        public byte PostRollFrames { get; set; } = 0;
     }
 }

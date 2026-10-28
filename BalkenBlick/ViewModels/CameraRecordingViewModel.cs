@@ -12,13 +12,14 @@ namespace BalkenBlick.ViewModels
     {
         private readonly CameraPipelineService _pipelineService;
 
+
         [ObservableProperty]
         private bool _isRecording;
 
-        public CameraRecordingViewModel(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings)
+        public CameraRecordingViewModel(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
         {
             // Pipeline-Service mit den benötigten Parametern initialisieren
-            _pipelineService = new CameraPipelineService(cameraDetails, eventSettings);
+            _pipelineService = new CameraPipelineService(cameraDetails, eventSettings, appSettingsService);
         }
 
         /// <summary>
