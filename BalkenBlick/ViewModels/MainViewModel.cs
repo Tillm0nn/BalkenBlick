@@ -17,6 +17,7 @@ public partial class MainViewModel : ViewModelBase
     //AppSettings Service, um globale Einstellungen zu verwalten
     //======================================================
     private readonly IAppSettingsService _appSettingsService;
+    private readonly IEventSettingsService _eventSettingsService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
@@ -46,7 +47,8 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
 
-    private readonly Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService> _pipelineFactory;
+    private readonly Func<CameraDeviceInfo, ICameraPipelineService> _pipelineFactory;
+    private readonly IMkvPlaybackService _playbackService;
     //======================================================
     //Konstruktor
     //======================================================
@@ -54,15 +56,18 @@ public partial class MainViewModel : ViewModelBase
         EventSettingsViewModel eventSettingsVm,
         IAppSettingsService appSettingsService,
         ICameraDisplayService cameraDisplayService,
-        Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService> pipelineFactory)
+        IMkvPlaybackService playbackService,
+        IEventSettingsService eventSettingsService,
+        Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
     {
         _appSettingsService = appSettingsService;
-        // Einstellungen direkt beim App-Start asynchron laden
-        _appSettingsService.LoadSettingsAsync();
-
+        _playbackService = playbackService;
+        _eventSettingsService = eventSettingsService;
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
+
+        _appSettingsService.LoadSettingsAsync();
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
@@ -71,19 +76,18 @@ public partial class MainViewModel : ViewModelBase
         // können wir das CameraRecordingVm sicher (neu) erstellen:
         if (value != null)
         {
-            // Altes Recording-ViewModel sauber aufräumen, falls vorhanden
             CameraRecordingVm?.Dispose();
 
-            // 1. Hole das EventSettingsModel direkt aus deinem EventSettingsVm
-            var eventSettingsModel = _eventSettingsVm.EventSettingsModel ?? new EventSettingsModel();
+            var pipelineService = _pipelineFactory(value);
 
-            // 2. Erstelle den Pipeline-Service über die Factory
-            var pipelineService = _pipelineFactory(value, eventSettingsModel);
+            // Alle benötigten Services sauber übergeben:
+            CameraRecordingVm = new CameraRecordingViewModel(
+                pipelineService,
+                _playbackService,
+                CameraDisplayService,
+                _eventSettingsService
+            );
 
-            // 3. Erstelle das CameraRecordingViewModel mit der Kamera und den Event-Einstellungen
-            CameraRecordingVm = new CameraRecordingViewModel(pipelineService);
-
-            // 4. UI benachrichtigen, dass sich die Property geändert hat
             OnPropertyChanged(nameof(CameraRecordingVm));
         }
     }

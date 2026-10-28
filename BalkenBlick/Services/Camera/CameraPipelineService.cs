@@ -15,7 +15,7 @@ namespace BalkenBlick.Services.Camera
     {
         private readonly IAppSettingsService _appSettingsService;
         private readonly CameraDeviceInfo _cameraDetails;
-        private readonly EventSettingsModel _eventSettings;
+        private readonly IEventSettingsService _eventSettingsService;
         private readonly IFrameCapture _frameCapture;
         private readonly IMotionDetection _motionDetection;
         private readonly IFrameProvider _frameProvider;
@@ -58,17 +58,19 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
-        public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService)
+        public CameraPipelineService(CameraDeviceInfo cameraDetails, EventSettingsModel eventSettings, IAppSettingsService appSettingsService, IEventSettingsService eventSettingsService)
         {
             _appSettingsService = appSettingsService ?? throw new ArgumentNullException(nameof(appSettingsService));
             _cameraDetails = cameraDetails ?? throw new ArgumentNullException(nameof(cameraDetails));
-            _eventSettings = eventSettings ?? throw new ArgumentNullException(nameof(eventSettings));
+            _eventSettingsService = eventSettingsService ?? throw new ArgumentNullException(nameof(eventSettingsService));
 
             // Sub-Services initialisieren
             _frameCapture = new FrameCapture(_cameraDetails);
             _motionDetection = new MotionDetection(_appSettingsService);
             _frameProvider = new FrameProvider(maxBufferSize: 100);
-            _mkvWriterService = new MkvWriterService(_eventSettings);
+
+            var eventModel = _eventSettingsService.CurrentEvent ?? new EventSettingsModel();
+            _mkvWriterService = new MkvWriterService(eventModel);
         }
 
         /// <summary>

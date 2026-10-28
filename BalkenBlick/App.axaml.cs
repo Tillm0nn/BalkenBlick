@@ -28,16 +28,14 @@ public partial class App : Application
         var collection = new ServiceCollection();
 
         // Services registrieren
-        collection.AddSingleton<IEventService, EventService>();
+        collection.AddSingleton<IEventSettingsService, EventSettingsService>();
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
-        collection.AddTransient<Func<CameraDeviceInfo, EventSettingsModel, ICameraPipelineService>>(provider =>
-            (cameraDetails, eventSettings) => new CameraPipelineService(
-            cameraDetails,
-            eventSettings,
-            provider.GetRequiredService<IAppSettingsService>()
-        ));
+        collection.AddTransient<Func<CameraDeviceInfo, ICameraPipelineService>>(provider => cameraDetails =>
+        {
+            return ActivatorUtilities.CreateInstance<CameraPipelineService>(provider, cameraDetails);
+        });
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteManagementViewModel>();

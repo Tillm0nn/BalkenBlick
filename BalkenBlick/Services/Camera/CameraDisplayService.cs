@@ -1,8 +1,7 @@
 ﻿using Avalonia.Media.Imaging;
-using System;
-using System.Collections.Generic;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using OpenCvSharp;
+using System.IO;
 using BalkenBlick.Services.Camera.Interfaces;
 
 namespace BalkenBlick.Services
@@ -14,8 +13,23 @@ namespace BalkenBlick.Services
 
         public void UpdateUiFrame(Bitmap? newFrame)
         {
-            CurrentUiFrame?.Dispose(); // Dispose the old frame to free resources
+            CurrentUiFrame?.Dispose(); // Altes Frame freigeben
             CurrentUiFrame = newFrame;
+        }
+
+        public void UpdateFrame(Mat? frame)
+        {
+            if (frame == null || frame.Empty())
+            {
+                UpdateUiFrame((Bitmap?)null);
+                return;
+            }
+
+            // Konvertierung von Mat zu Avalonia-Bitmap direkt hier gekapselt
+            using var memStream = new MemoryStream(frame.ToBytes());
+            var bitmap = new Bitmap(memStream);
+
+            UpdateUiFrame(bitmap);
         }
     }
 }

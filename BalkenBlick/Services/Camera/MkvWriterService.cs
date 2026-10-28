@@ -103,7 +103,7 @@ namespace BalkenBlick.Services.Camera
             VideoWriter? videoWriter = null;
 
             string? filePath = _eventSettings.EventPath;
-            filePath = Path.Combine(filePath ?? string.Empty, $"video_{DateTime.Now:yyyyMMdd_HHmmss}.mkv");
+            filePath = Path.Combine(filePath ?? string.Empty, $"frames.mkv");
 
             var directory = Path.GetDirectoryName(filePath);
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))

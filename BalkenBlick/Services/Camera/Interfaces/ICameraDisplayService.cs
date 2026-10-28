@@ -1,8 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
-using System;
-using System.Collections.Generic;
+using OpenCvSharp;
 using System.ComponentModel;
-using System.Text;
 
 namespace BalkenBlick.Services.Camera.Interfaces
 {
@@ -10,5 +8,6 @@ namespace BalkenBlick.Services.Camera.Interfaces
     {
         Bitmap? CurrentUiFrame { get; }
         void UpdateUiFrame(Bitmap? newFrame);
+        void UpdateFrame(Mat? frame);
     }
 }
