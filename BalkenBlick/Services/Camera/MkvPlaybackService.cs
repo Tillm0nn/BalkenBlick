@@ -2,6 +2,7 @@
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -28,27 +29,36 @@ namespace BalkenBlick.Services.Camera
                 if (string.IsNullOrEmpty(mkvFilePath) || !File.Exists(mkvFilePath))
                     return null;
 
-                // VideoCapture cachen, damit die MKV-Datei nicht bei jedem Mausrad-Tick neu geöffnet werden muss
-                if (_videoCapture == null || _lastOpenedFilePath != mkvFilePath)
+                try
                 {
+                    // VideoCapture cachen, aber Fehler beim Zugriff abfangen (falls Datei durch Writer gesperrt ist)
+                    if (_videoCapture == null || _lastOpenedFilePath != mkvFilePath || !_videoCapture.IsOpened())
+                    {
+                        _videoCapture?.Release();
+                        _videoCapture?.Dispose();
+
+                        _videoCapture = new VideoCapture(mkvFilePath);
+                        _lastOpenedFilePath = mkvFilePath;
+                    }
+
+                    if (_videoCapture.IsOpened())
+                    {
+                        _videoCapture.Set(VideoCaptureProperties.PosFrames, mkvIndex);
+
+                        var frame = new Mat();
+                        if (_videoCapture.Read(frame) && !frame.Empty())
+                        {
+                            return frame;
+                        }
+                        frame.Dispose();
+                    }
+                }
+                catch (Exception)
+                {
+                    // Falls die Datei wegen des Writers gerade blockiert ist, sauberen Cleanup machen
                     _videoCapture?.Release();
                     _videoCapture?.Dispose();
-
-                    _videoCapture = new VideoCapture(mkvFilePath);
-                    _lastOpenedFilePath = mkvFilePath;
-                }
-
-                if (_videoCapture.IsOpened())
-                {
-                    // Live-Sprung an die exakte Position in der MKV via PosFrames
-                    _videoCapture.Set(VideoCaptureProperties.PosFrames, mkvIndex);
-
-                    var frame = new Mat();
-                    if (_videoCapture.Read(frame) && !frame.Empty())
-                    {
-                        return frame;
-                    }
-                    frame.Dispose();
+                    _videoCapture = null;
                 }
             }
 

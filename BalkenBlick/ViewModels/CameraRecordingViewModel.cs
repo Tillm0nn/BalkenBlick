@@ -90,12 +90,9 @@ namespace BalkenBlick.ViewModels
 
             if (mkvIndex < 0 || mkvIndex >= sortedFrames.Count) return;
 
-            // Hole die echte GlobalFrameNumber über den Index (welcher dem mkvIndex entspricht)
             long targetGlobalFrame = sortedFrames[mkvIndex];
-
             string mkvPath = Path.Combine(_eventSettingsService.CurrentEvent?.EventPath ?? string.Empty, "frames.mkv");
 
-            // Frame abrufen (prüft intern erst RAM, dann MKV über die IndexMap)[cite: 6]
             using var frame = _playbackService.GetFrame(
                 targetGlobalFrame,
                 mkvPath,
@@ -103,7 +100,11 @@ namespace BalkenBlick.ViewModels
                 _pipelineService.FrameProvider.GetBufferedItems()
             );
 
-            _cameraDisplayService.UpdateFrame(frame);
+            // WICHTIG: Nur aktualisieren, wenn wir auch wirklich ein gültiges Frame erhalten haben!
+            if (frame != null && !frame.Empty())
+            {
+                _cameraDisplayService.UpdateFrame(frame);
+            }
         }
 
 
