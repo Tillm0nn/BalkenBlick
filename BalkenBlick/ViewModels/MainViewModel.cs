@@ -56,12 +56,12 @@ public partial class MainViewModel : ViewModelBase
         EventSettingsViewModel eventSettingsVm,
         IAppSettingsService appSettingsService,
         ICameraDisplayService cameraDisplayService,
-        IMkvPlaybackService playbackService,
+        IMkvPlaybackService mkvPlaybackService,
         IEventSettingsService eventSettingsService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
     {
         _appSettingsService = appSettingsService;
-        _playbackService = playbackService;
+        _playbackService = mkvPlaybackService;
         _eventSettingsService = eventSettingsService;
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;

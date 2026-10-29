@@ -1,13 +1,14 @@
-﻿using System;
+﻿using BalkenBlick.Camera.Interfaces;
+using BalkenBlick.Models;
+using BalkenBlick.Services.Camera.Interfaces;
+using BalkenBlick.Services.Settings;
+using OpenCvSharp;
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using OpenCvSharp;
-using BalkenBlick.Models;
-using System.Diagnostics;
-using BalkenBlick.Services.Settings;
-using BalkenBlick.Services.Camera.Interfaces;
-using BalkenBlick.Camera.Interfaces;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -75,6 +76,14 @@ namespace BalkenBlick.Services.Camera
             _mkvWriterService = new MkvWriterService(_eventSettingsService);
         }
 
+        public List<long> GetSortedGlobalFrameNumbers()
+        {
+            lock (_frameIndexMap)
+            {
+                return _frameIndexMap.Keys.OrderBy(k => k).ToList();
+            }
+        }
+
         /// <summary>
         /// Startet die gesamte Kamera-, Verarbeitungs- und Schreibpipeline.
         /// </summary>
@@ -134,22 +143,10 @@ namespace BalkenBlick.Services.Camera
             {
                 try
                 {
-                    // Hole die aktuellen Frames aus dem Capture-Service
-                    var frames = _frameCapture.GetBufferedFrames();
-
-                    if (frames.Count == 0)
+                    if (!_frameCapture.TryGetLatestFrame(out var currentFrame))
                     {
                         await Task.Delay(10, cancellationToken);
                         continue;
-                    }
-
-                    // Wir nehmen das neueste Frame
-                    var currentFrame = frames[^1];
-
-                    // Alle älteren Frames sofort disposen, um Leaks zu vermeiden
-                    for (int i = 0; i < frames.Count - 1; i++)
-                    {
-                        frames[i].Dispose();
                     }
 
                     if (currentFrame.Empty())
@@ -191,6 +188,10 @@ namespace BalkenBlick.Services.Camera
                             {
                                 _mkvWriterService.EnqueueFrame(bufferedItem.Frame);
                                 _enqueuedFrameNumbers.Add(bufferedItem.FrameNumber);
+                                lock (_frameIndexMap)
+                                {
+                                    _frameIndexMap[bufferedItem.FrameNumber] = _mkvFrameIndex++;
+                                }
                             }
                         }
                     }

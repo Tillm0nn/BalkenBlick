@@ -78,6 +78,7 @@
                                       />
                         <ToggleButton x:Name="FollowTailToggleButton"
                                       Content="Follow Tail"
+                                      IsChecked="{Binding CameraRecordingVm.IsFollowTail}"
                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       />
                         <NumericUpDown x:Name="BibSelectionBox"
@@ -170,9 +171,28 @@
 
                 </Grid>
             </Border>
+            <!-- Haupt-Anzeigebereich für Kamera und Timeline -->
             <Border Grid.Row="1" Background="#F2F2F2" CornerRadius="0" ClipToBounds="True" MinHeight="400">
-                <!-- Binding geht hier direkt durch den MainViewModel.CameraService zum CurrentFrame -->
-                <Image Source="{Binding CameraDisplayService.CurrentUiFrame}" Stretch="Uniform"/>
+                <DockPanel>
+                    
+                    <!-- Timeline-Slider am unteren Rand der Kamera-Ansicht -->
+                    <Grid DockPanel.Dock="Bottom" 
+                          Background="#E0E0E0" 
+                          Height="40" 
+                          IsVisible="{Binding CameraRecordingVm, Converter={x:Static ObjectConverters.IsNotNull}}">
+
+                        <Slider Minimum="0"
+                            Maximum="{Binding CameraRecordingVm.TimelineMaximum}"
+                            Value="{Binding CameraRecordingVm.CurrentTimelinePosition}"
+                            VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
+                    <Image Source="{Binding CameraDisplayService.CurrentUiFrame}"
+                           Stretch="Uniform"
+                           PointerWheelChanged="OnImagePointerWheelChanged"/>
+                    
+                </DockPanel>
             </Border>
         </DockPanel>
     </DockPanel>

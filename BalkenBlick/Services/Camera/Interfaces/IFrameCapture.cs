@@ -10,6 +10,7 @@ namespace BalkenBlick.Camera.Interfaces
         bool IsRunning { get; }
         void Start();
         Task StopAsync();
+        bool TryGetLatestFrame(out Mat frame);
         List<Mat> GetBufferedFrames();
     }
 }

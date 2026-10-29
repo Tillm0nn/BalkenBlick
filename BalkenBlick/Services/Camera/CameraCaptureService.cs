@@ -124,6 +124,28 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
+
+        public bool TryGetLatestFrame(out Mat frame)
+        {
+            frame = new Mat();
+            lock (_lock)
+            {
+                if (_count == 0) return false;
+
+                // Das neueste Frame liegt direkt vor _head im Ringpuffer
+                int latestIndex = (_head - 1 + _buffer.Length) % _buffer.Length;
+                var latest = _buffer[latestIndex];
+
+                if (latest != null && !latest.Empty())
+                {
+                    frame = latest.Clone();
+                    return true;
+                }
+                return false;
+            }
+        }
+
+
         public void Dispose()
         {
             StopAsync().GetAwaiter().GetResult();
