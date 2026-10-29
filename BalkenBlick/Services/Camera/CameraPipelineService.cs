@@ -207,6 +207,22 @@ namespace BalkenBlick.Services.Camera
                     {
                         if (!_enqueuedFrameNumbers.Contains(currentFrameNumber))
                         {
+                            // 1. Aktuellen MKV-Index für das Debug-Overlay abgreifen (bevor er inkrementiert wird)
+                            long currentMkvIndex = _mkvFrameIndex;
+
+                            // 2. Text direkt in das Frame brennen (wird so in die MKV geschrieben & angezeigt)
+                            Cv2.PutText(
+                                img: currentFrame,
+                                text: $"Global: {currentFrameNumber} | MKV: {currentMkvIndex}",
+                                org: new Point(30, 50), // Oben links im Bild
+                                fontFace: HersheyFonts.HersheySimplex,
+                                fontScale: 0.8,
+                                color: new Scalar(0, 255, 0), // Kräftiges Grün (BGR)
+                                thickness: 2,
+                                lineType: LineTypes.AntiAlias
+                            );
+
+                            // 3. Frame an den Writer übergeben und Mapping speichern
                             _mkvWriterService.EnqueueFrame(currentFrame);
                             _enqueuedFrameNumbers.Add(currentFrameNumber);
 

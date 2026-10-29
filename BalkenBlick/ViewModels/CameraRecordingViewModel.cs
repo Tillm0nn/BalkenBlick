@@ -131,6 +131,7 @@ namespace BalkenBlick.ViewModels
                 if (value)
                 {
                     if (!_pipelineService.IsRunning) _pipelineService.Start();
+                    _isFollowTail = true;
                 }
                 else
                 {
