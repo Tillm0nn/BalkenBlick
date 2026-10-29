@@ -126,18 +126,23 @@ namespace BalkenBlick.ViewModels
         /// </summary>
         partial void OnIsRecordingChanged(bool value)
         {
-            _ = Task.Run(async () =>
+            // Dem Pipeline-Service direkt mitteilen, ob aufgenommen werden soll
+            _pipelineService.SetRecordingEnabled(value);
+
+            if (value)
             {
-                if (value)
+                // Falls die Pipeline beim Event-Start noch gar nicht lief, einmalig starten
+                if (!_pipelineService.IsRunning)
                 {
-                    if (!_pipelineService.IsRunning) _pipelineService.Start();
-                    _isFollowTail = true;
+                    _pipelineService.Start();
+                    IsFollowTail = true;
                 }
-                else
-                {
-                    if (_pipelineService.IsRunning) await _pipelineService.StopAsync();
-                }
-            });
+            }
+            else
+            {
+                // Pipeline läuft im Hintergrund weiter (Liefert Live-Bilder/Vorschau), 
+                // schreibt aber keine Frames mehr in die MKV.
+            }
         }
 
         public void Dispose()

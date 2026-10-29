@@ -15,6 +15,8 @@ namespace BalkenBlick.Services.Camera.Interfaces
         event EventHandler<MotionFrameItem>? MotionDetected;
         List<long> GetSortedGlobalFrameNumbers();
 
+        void SetRecordingEnabled(bool enabled);
+
         void Start();
         Task StopAsync();
     }

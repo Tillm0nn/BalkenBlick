@@ -36,6 +36,7 @@ namespace BalkenBlick.Services.Camera
         public event EventHandler<MotionFrameItem>? MotionDetected;
 
         public bool IsRunning => _pipelineTask != null && !_pipelineTask.IsCompleted;
+        private bool _isRecordingEnabled = false;
 
         // Öffentlicher Zugriff auf den FrameProvider und den MkvWriterService
         public IFrameProvider FrameProvider => _frameProvider;
@@ -82,6 +83,10 @@ namespace BalkenBlick.Services.Camera
             {
                 return _frameIndexMap.Keys.OrderBy(k => k).ToList();
             }
+        }
+        public void SetRecordingEnabled(bool enabled)
+        {
+            _isRecordingEnabled = enabled;
         }
 
         /// <summary>
@@ -155,102 +160,112 @@ namespace BalkenBlick.Services.Camera
                         continue;
                     }
 
-                    // Bewegungserkennung ausführen[cite: 4]
-                    bool hasMotion = _motionDetection.Detect(currentFrame, out var mask);
-
-                    // Fortlaufende Nummer für dieses Frame generieren
-                    Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
-
-                    // 1. In den RAM-Puffer (FrameProvider) für die UI einspeisen[cite: 1]
-                    _frameProvider.AddFrame(currentFrame, hasMotion, currentFrameNumber);
-
-                    // Konfiguration für Pre- und Post-Roll auslesen (als Frame-Anzahl)
-                    int preRollFrames = _appSettingsService?.CurrentSettings?.PreRollFrames ?? 0;
-                    int postRollFrames = _appSettingsService?.CurrentSettings?.PostRollFrames ?? 0;
-
-                    bool shouldRecord = false;
-
-                    // 2. Pre-Roll & Bewegungs-Logik
-                    if (hasMotion)
+                    // Nur wenn Aufnahme aktiv ist, prüfen wir Bewegung und schreiben in die MKV
+                    if (_isRecordingEnabled)
                     {
-                        shouldRecord = true;
-                        _postRollCounter = postRollFrames; // Post-Roll-Zähler bei neuer Bewegung auffrischen
+                        // Bewegungserkennung ausführen[cite: 4]
+                        bool hasMotion = _motionDetection.Detect(currentFrame, out var mask);
 
-                        // Pre-Roll: Hole die letzten X gepufferten Frames aus dem FrameProvider[cite: 1]
-                        var bufferedItems = _frameProvider.GetBufferedItems();
-                        int startIndex = Math.Max(0, bufferedItems.Count - 1 - preRollFrames);
+                        // Fortlaufende Nummer für dieses Frame generieren
+                        Int32 currentFrameNumber = Interlocked.Increment(ref _frameCounter);
 
-                        for (int i = startIndex; i < bufferedItems.Count; i++)
+                        // 1. In den RAM-Puffer (FrameProvider) für die UI einspeisen[cite: 1]
+                        _frameProvider.AddFrame(currentFrame, hasMotion, currentFrameNumber);
+
+                        // Konfiguration für Pre- und Post-Roll auslesen (als Frame-Anzahl)
+                        int preRollFrames = _appSettingsService?.CurrentSettings?.PreRollFrames ?? 0;
+                        int postRollFrames = _appSettingsService?.CurrentSettings?.PostRollFrames ?? 0;
+
+                        bool shouldRecord = false;
+
+                        // 2. Pre-Roll & Bewegungs-Logik
+                        if (hasMotion)
                         {
-                            var bufferedItem = bufferedItems[i];
-                            // Duplikate im Writer verhindern
-                            if (!_enqueuedFrameNumbers.Contains(bufferedItem.FrameNumber))
+                            shouldRecord = true;
+                            _postRollCounter = postRollFrames; // Post-Roll-Zähler bei neuer Bewegung auffrischen
+
+                            // Pre-Roll: Hole die letzten X gepufferten Frames aus dem FrameProvider[cite: 1]
+                            var bufferedItems = _frameProvider.GetBufferedItems();
+                            int startIndex = Math.Max(0, bufferedItems.Count - 1 - preRollFrames);
+
+                            for (int i = startIndex; i < bufferedItems.Count; i++)
                             {
-                                _mkvWriterService.EnqueueFrame(bufferedItem.Frame);
-                                _enqueuedFrameNumbers.Add(bufferedItem.FrameNumber);
-                                lock (_frameIndexMap)
+                                var bufferedItem = bufferedItems[i];
+                                // Duplikate im Writer verhindern
+                                if (!_enqueuedFrameNumbers.Contains(bufferedItem.FrameNumber))
                                 {
-                                    _frameIndexMap[bufferedItem.FrameNumber] = _mkvFrameIndex++;
+                                    _mkvWriterService.EnqueueFrame(bufferedItem.Frame);
+                                    _enqueuedFrameNumbers.Add(bufferedItem.FrameNumber);
+                                    lock (_frameIndexMap)
+                                    {
+                                        _frameIndexMap[bufferedItem.FrameNumber] = _mkvFrameIndex++;
+                                    }
                                 }
                             }
                         }
-                    }
-                    else if (_postRollCounter > 0)
-                    {
-                        // Post-Roll-Phase aktiv nach einer Bewegung
-                        shouldRecord = true;
-                        _postRollCounter--;
-                    }
-
-                    // 3. Aktuelles Frame an den Writer übergeben, wenn es Teil der Aufnahme ist
-                    if (shouldRecord)
-                    {
-                        if (!_enqueuedFrameNumbers.Contains(currentFrameNumber))
+                        else if (_postRollCounter > 0)
                         {
-                            // 1. Aktuellen MKV-Index für das Debug-Overlay abgreifen (bevor er inkrementiert wird)
-                            long currentMkvIndex = _mkvFrameIndex;
+                            // Post-Roll-Phase aktiv nach einer Bewegung
+                            shouldRecord = true;
+                            _postRollCounter--;
+                        }
 
-                            // 2. Text direkt in das Frame brennen (wird so in die MKV geschrieben & angezeigt)
-                            Cv2.PutText(
-                                img: currentFrame,
-                                text: $"Global: {currentFrameNumber} | MKV: {currentMkvIndex}",
-                                org: new Point(30, 50), // Oben links im Bild
-                                fontFace: HersheyFonts.HersheySimplex,
-                                fontScale: 0.8,
-                                color: new Scalar(0, 255, 0), // Kräftiges Grün (BGR)
-                                thickness: 2,
-                                lineType: LineTypes.AntiAlias
-                            );
-
-                            // 3. Frame an den Writer übergeben und Mapping speichern
-                            _mkvWriterService.EnqueueFrame(currentFrame);
-                            _enqueuedFrameNumbers.Add(currentFrameNumber);
-
-                            lock (_frameIndexMap)
+                        // 3. Aktuelles Frame an den Writer übergeben, wenn es Teil der Aufnahme ist
+                        if (shouldRecord)
+                        {
+                            if (!_enqueuedFrameNumbers.Contains(currentFrameNumber))
                             {
-                                _frameIndexMap[currentFrameNumber] = _mkvFrameIndex++;
+                                // 1. Aktuellen MKV-Index für das Debug-Overlay abgreifen (bevor er inkrementiert wird)
+                                long currentMkvIndex = _mkvFrameIndex;
+
+                                // 2. Text direkt in das Frame brennen (wird so in die MKV geschrieben & angezeigt)
+                                Cv2.PutText(
+                                    img: currentFrame,
+                                    text: $"Global: {currentFrameNumber} | MKV: {currentMkvIndex}",
+                                    org: new Point(30, 50), // Oben links im Bild
+                                    fontFace: HersheyFonts.HersheySimplex,
+                                    fontScale: 0.8,
+                                    color: new Scalar(0, 255, 0), // Kräftiges Grün (BGR)
+                                    thickness: 2,
+                                    lineType: LineTypes.AntiAlias
+                                );
+
+                                // 3. Frame an den Writer übergeben und Mapping speichern
+                                _mkvWriterService.EnqueueFrame(currentFrame);
+                                _enqueuedFrameNumbers.Add(currentFrameNumber);
+
+                                lock (_frameIndexMap)
+                                {
+                                    _frameIndexMap[currentFrameNumber] = _mkvFrameIndex++;
+                                }
                             }
                         }
-                    }
 
-                    // HashSet bereinigen, damit es nicht unendlich wächst
-                    if (_enqueuedFrameNumbers.Count > 2000)
-                    {
-                        _enqueuedFrameNumbers.Clear();
-                    }
-
-                    // Optional: Event feuern, wenn Bewegung erkannt wurde
-                    if (hasMotion)
-                    {
-                        var latestItem = _frameProvider.GetBufferedItems();
-                        if (latestItem.Count > 0)
+                        // HashSet bereinigen, damit es nicht unendlich wächst
+                        if (_enqueuedFrameNumbers.Count > 2000)
                         {
-                            MotionDetected?.Invoke(this, latestItem[^1]);
+                            _enqueuedFrameNumbers.Clear();
                         }
-                    }
 
-                    // Temporäre Bewegungsmaske freigeben
-                    mask.Dispose();
+                        // Optional: Event feuern, wenn Bewegung erkannt wurde
+                        if (hasMotion)
+                        {
+                            var latestItem = _frameProvider.GetBufferedItems();
+                            if (latestItem.Count > 0)
+                            {
+                                MotionDetected?.Invoke(this, latestItem[^1]);
+                            }
+                        }
+
+                        // Temporäre Bewegungsmaske freigeben
+                        mask.Dispose();
+                    }
+                    else
+                    {
+                        // Wenn Aufnahme pausiert ist, läuft die Kamera trotzdem flüssig weiter, 
+                        // aber es wird keine CPU für Bewegungserkennung oder MKV-Schreiben verschwendet.
+                    }
+                    
 
                     // Lokales currentFrame freigeben, da FrameProvider und MkvWriterService eigene Klone anlegen[cite: 1]
                     currentFrame.Dispose();
