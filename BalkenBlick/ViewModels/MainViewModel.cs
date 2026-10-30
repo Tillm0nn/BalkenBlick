@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using BalkenBlick.Models;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Camera.Interfaces;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.Views;
@@ -17,7 +18,7 @@ public partial class MainViewModel : ViewModelBase
     //AppSettings Service, um globale Einstellungen zu verwalten
     //======================================================
     private readonly IAppSettingsService _appSettingsService;
-    private readonly IEventSettingsService _eventSettingsService;
+    private readonly IEventService _eventSettingsService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
@@ -57,7 +58,7 @@ public partial class MainViewModel : ViewModelBase
         IAppSettingsService appSettingsService,
         ICameraDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
-        IEventSettingsService eventSettingsService,
+        IEventService eventSettingsService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
     {
         _appSettingsService = appSettingsService;

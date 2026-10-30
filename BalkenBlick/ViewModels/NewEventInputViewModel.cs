@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace BalkenBlick.ViewModels
 {
-    public partial class EventInputViewModel : ObservableObject
+    public partial class NewEventInputViewModel : ObservableObject
     {
         [ObservableProperty]
         private string _eventNameInput = "Neues Event";

@@ -8,13 +8,11 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-using BalkenBlick.Services.Settings;
-
 namespace BalkenBlick.Services.Camera
 {
     public class MkvWriterService : IMkvWriterService, IDisposable
     {
-        private readonly IEventSettingsService _eventSettingsService;
+        private readonly IEventService _eventSettingsService;
         private readonly BlockingCollection<Mat> _frameQueue = new(new ConcurrentQueue<Mat>());
 
         private CancellationTokenSource? _cts;
@@ -23,7 +21,7 @@ namespace BalkenBlick.Services.Camera
 
         public bool IsRunning => _writeTask != null && !_writeTask.IsCompleted;
 
-        public MkvWriterService(IEventSettingsService eventSettingsService)
+        public MkvWriterService(IEventService eventSettingsService)
         {
             _eventSettingsService = eventSettingsService ?? throw new ArgumentNullException(nameof(eventSettingsService));
             Debug.WriteLine("[MkvWriterService] Service wurde instanziiert.");

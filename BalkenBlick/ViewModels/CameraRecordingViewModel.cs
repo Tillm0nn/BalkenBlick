@@ -3,7 +3,6 @@ using BalkenBlick.Camera.Interfaces;
 using BalkenBlick.Models;
 using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Camera.Interfaces;
-using BalkenBlick.Services.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenCvSharp;
@@ -19,7 +18,7 @@ namespace BalkenBlick.ViewModels
         private readonly ICameraPipelineService _pipelineService;
         private readonly IMkvPlaybackService _playbackService;
         private readonly ICameraDisplayService _cameraDisplayService;
-        private readonly IEventSettingsService _eventSettingsService;
+        private readonly IEventService _eventSettingsService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -41,7 +40,7 @@ namespace BalkenBlick.ViewModels
             ICameraPipelineService pipelineService,
             IMkvPlaybackService playbackService,
             ICameraDisplayService cameraDisplayService,
-            IEventSettingsService eventSettingsService)
+            IEventService eventSettingsService)
         {
             _pipelineService = pipelineService;
             _playbackService = playbackService;

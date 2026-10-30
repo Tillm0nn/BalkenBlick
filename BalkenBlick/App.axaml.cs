@@ -28,7 +28,7 @@ public partial class App : Application
         var collection = new ServiceCollection();
 
         // Services registrieren
-        collection.AddSingleton<IEventSettingsService, EventSettingsService>();
+        collection.AddSingleton<Services.Camera.IEventService, EventService>();
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
@@ -44,7 +44,7 @@ public partial class App : Application
         collection.AddTransient<CameraRecordingViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();
-        collection.AddTransient<EventInputViewModel>();
+        collection.AddTransient<NewEventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
         collection.AddTransient<MainViewModel>();
 

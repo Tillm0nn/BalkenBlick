@@ -2,11 +2,12 @@
 using System.IO;
 using System.Threading.Tasks;
 using BalkenBlick.Models;
+using BalkenBlick.Services.Settings;
 using Microsoft.Data.Sqlite;
 
-namespace BalkenBlick.Services.Settings
+namespace BalkenBlick.Services
 {
-    public class EventSettingsService : IEventSettingsService
+    public class EventService : IEventService
     {
         private readonly IAppSettingsService _appSettingsService;
 
@@ -16,7 +17,7 @@ namespace BalkenBlick.Services.Settings
                                        !string.IsNullOrWhiteSpace(CurrentEvent.EventName) &&
                                        CurrentEvent.EventName != "Neues Event";
 
-        public EventSettingsService(IAppSettingsService appSettingsService)
+        public EventService(IAppSettingsService appSettingsService)
         {
             _appSettingsService = appSettingsService;
         }
