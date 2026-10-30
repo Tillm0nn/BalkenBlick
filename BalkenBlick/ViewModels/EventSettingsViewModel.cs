@@ -9,7 +9,7 @@ namespace BalkenBlick.ViewModels
 {
     public partial class EventSettingsViewModel : ObservableObject
     {
-        private readonly IEventSettingsService _eventSettingsService;
+        private readonly Services.Camera.IEventService _eventSettingsService;
         private readonly IDialogService _dialogService;
         private readonly IAppSettingsService _appSettingsService;
 
@@ -20,7 +20,7 @@ namespace BalkenBlick.ViewModels
 
         public bool HasEventContext => _eventSettingsService.HasEventContext;
 
-        public EventSettingsViewModel(IEventSettingsService eventSettingsService, IAppSettingsService appSettingsService, IDialogService dialogService)
+        public EventSettingsViewModel(Services.Camera.IEventService eventSettingsService, IAppSettingsService appSettingsService, IDialogService dialogService)
         {
             _eventSettingsService = eventSettingsService;
             _dialogService = dialogService;
@@ -41,7 +41,7 @@ namespace BalkenBlick.ViewModels
         [RelayCommand]
         private async Task NewEventAsync()
         {
-            var inputViewModel = new EventInputViewModel();
+            var inputViewModel = new NewEventInputViewModel();
             var inputWindow = new BalkenBlick.Views.EventInputWindow
             {
                 DataContext = inputViewModel
@@ -51,10 +51,8 @@ namespace BalkenBlick.ViewModels
             {
                 if (!string.IsNullOrWhiteSpace(selectedEventName))
                 {
-                    var basePath = _appSettingsService.CurrentSettings.BaseDirectory;
-
                     // Zentral über den Service erzeugen lassen
-                    await _eventSettingsService.CreateNewEventAsync(selectedEventName, basePath);
+                    await _eventSettingsService.CreateNewEventAsync(selectedEventName);
 
                     CurrentEventNameDisplay = selectedEventName;
                     OnPropertyChanged(nameof(EventSettingsModel));

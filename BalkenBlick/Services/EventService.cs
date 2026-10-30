@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using BalkenBlick.Models;
@@ -16,19 +17,23 @@ namespace BalkenBlick.Services
         public bool HasEventContext => CurrentEvent != null &&
                                        !string.IsNullOrWhiteSpace(CurrentEvent.EventName) &&
                                        CurrentEvent.EventName != "Neues Event";
+        public event EventHandler? CurrentEventChanged;
+        public event EventHandler? EventCreated;
+        public event EventHandler? EventLoaded;
+        public event EventHandler? EventClosed;
 
         public EventService(IAppSettingsService appSettingsService)
         {
             _appSettingsService = appSettingsService;
         }
 
-        public async Task CreateNewEventAsync(string eventName, string baseDirectory)
+        public async Task CreateNewEventAsync(string eventName)
         {
             if (string.IsNullOrWhiteSpace(eventName)) return;
 
-            var eventPath = string.IsNullOrWhiteSpace(baseDirectory)
+            var eventPath = string.IsNullOrWhiteSpace(_appSettingsService.CurrentSettings.BaseDirectory)
                 ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BalkenBlick", eventName)
-                : Path.Combine(baseDirectory, eventName);
+                : Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
 
             // 1. Model zentral anlegen
             CurrentEvent = new EventSettingsModel
@@ -43,6 +48,15 @@ namespace BalkenBlick.Services
 
             var dbPath = Path.Combine(eventPath, "event.db");
             await InitializeDatabaseAsync(dbPath);
+
+            Debug.WriteLine($"New Event created: Name: {eventName}   Path: {eventPath}");
+            CurrentEventChanged?.Invoke(this, EventArgs.Empty);
+            EventCreated?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async Task LoadEventAsync(string eventPath)
+        {
+
         }
 
         private async Task InitializeDatabaseAsync(string dbPath)

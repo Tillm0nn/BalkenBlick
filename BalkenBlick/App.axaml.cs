@@ -29,6 +29,7 @@ public partial class App : Application
 
         // Services registrieren
         collection.AddSingleton<Services.Camera.IEventService, EventService>();
+        collection.AddDbContextFactory<EventDbContext>();
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
