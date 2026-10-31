@@ -9,21 +9,22 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.ObjectModel;
+using BalkenBlick.Services;
 
 namespace BalkenBlick.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
     //======================================================
-    //AppSettings Service, um globale Einstellungen zu verwalten
+    // Services
     //======================================================
     private readonly IAppSettingsService _appSettingsService;
-    private readonly IEventService _eventSettingsService;
+    private readonly IEventService _eventService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
     [ObservableProperty]
-    private AthleteManagementViewModel _athleteVm = new();
+    private AthleteManagementViewModel _athleteVm;
     //======================================================
     // Event / Event Settings ViewModel zum Binden an die UI über EventSettingsVm
     //======================================================
@@ -58,12 +59,12 @@ public partial class MainViewModel : ViewModelBase
         IAppSettingsService appSettingsService,
         ICameraDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
-        IEventService eventSettingsService,
+        IEventService eventService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
     {
         _appSettingsService = appSettingsService;
         _playbackService = mkvPlaybackService;
-        _eventSettingsService = eventSettingsService;
+        _eventService = eventService;
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
@@ -86,7 +87,7 @@ public partial class MainViewModel : ViewModelBase
                 pipelineService,
                 _playbackService,
                 CameraDisplayService,
-                _eventSettingsService
+                _eventService
             );
 
             OnPropertyChanged(nameof(CameraRecordingVm));

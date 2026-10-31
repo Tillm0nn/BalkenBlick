@@ -2,7 +2,7 @@
 using System.Threading.Tasks;
 using BalkenBlick.Models;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services
 {
     public interface IEventService
     {
@@ -16,7 +16,7 @@ namespace BalkenBlick.Services.Camera
         event EventHandler? EventClosed; // Event das gefauert wird, wenn es kein Event mehr gibt.
 
         Task CreateNewEventAsync(string eventName);
-        Task LoadEventAsync();
+        Task LoadEventAsync(string eventPath);
         Task CloseEventAsync();
     }
 }

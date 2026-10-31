@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using BalkenBlick.Services;
 
 namespace BalkenBlick.ViewModels
 {
@@ -18,7 +19,7 @@ namespace BalkenBlick.ViewModels
         private readonly ICameraPipelineService _pipelineService;
         private readonly IMkvPlaybackService _playbackService;
         private readonly ICameraDisplayService _cameraDisplayService;
-        private readonly IEventService _eventSettingsService;
+        private readonly IEventService _eventService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -40,12 +41,12 @@ namespace BalkenBlick.ViewModels
             ICameraPipelineService pipelineService,
             IMkvPlaybackService playbackService,
             ICameraDisplayService cameraDisplayService,
-            IEventService eventSettingsService)
+            IEventService eventService)
         {
             _pipelineService = pipelineService;
             _playbackService = playbackService;
             _cameraDisplayService = cameraDisplayService;
-            _eventSettingsService = eventSettingsService;
+            _eventService = eventService;
 
             _pipelineService.MotionDetected += OnMotionDetected;
         }
@@ -90,7 +91,7 @@ namespace BalkenBlick.ViewModels
             if (mkvIndex < 0 || mkvIndex >= sortedFrames.Count) return;
 
             long targetGlobalFrame = sortedFrames[mkvIndex];
-            string mkvPath = Path.Combine(_eventSettingsService.CurrentEvent?.EventPath ?? string.Empty, "frames.mkv");
+            string mkvPath = Path.Combine(_eventService.CurrentEvent?.EventPath ?? string.Empty, "frames.mkv");
 
             using var frame = _playbackService.GetFrame(
                 targetGlobalFrame,

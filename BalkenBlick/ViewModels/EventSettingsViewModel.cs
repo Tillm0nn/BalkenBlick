@@ -9,20 +9,20 @@ namespace BalkenBlick.ViewModels
 {
     public partial class EventSettingsViewModel : ObservableObject
     {
-        private readonly Services.Camera.IEventService _eventSettingsService;
+        private readonly IEventService _eventService;
         private readonly IDialogService _dialogService;
         private readonly IAppSettingsService _appSettingsService;
 
-        public EventSettingsModel? EventSettingsModel => _eventSettingsService.CurrentEvent;
+        public EventSettingsModel? EventSettingsModel => _eventService.CurrentEvent;
 
         [ObservableProperty]
         private string _currentEventNameDisplay = "Kein Event ausgewählt";
 
-        public bool HasEventContext => _eventSettingsService.HasEventContext;
+        public bool HasEventContext => _eventService.HasEventContext;
 
-        public EventSettingsViewModel(Services.Camera.IEventService eventSettingsService, IAppSettingsService appSettingsService, IDialogService dialogService)
+        public EventSettingsViewModel(IEventService eventService, IAppSettingsService appSettingsService, IDialogService dialogService)
         {
-            _eventSettingsService = eventSettingsService;
+            _eventService = eventService;
             _dialogService = dialogService;
             _appSettingsService = appSettingsService;
         }
@@ -52,7 +52,7 @@ namespace BalkenBlick.ViewModels
                 if (!string.IsNullOrWhiteSpace(selectedEventName))
                 {
                     // Zentral über den Service erzeugen lassen
-                    await _eventSettingsService.CreateNewEventAsync(selectedEventName);
+                    await _eventService.CreateNewEventAsync(selectedEventName);
 
                     CurrentEventNameDisplay = selectedEventName;
                     OnPropertyChanged(nameof(EventSettingsModel));

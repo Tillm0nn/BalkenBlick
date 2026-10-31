@@ -18,6 +18,7 @@ namespace BalkenBlick.Services
                                        !string.IsNullOrWhiteSpace(CurrentEvent.EventName) &&
                                        CurrentEvent.EventName != "Neues Event";
         public event EventHandler? CurrentEventChanged;
+        public event EventHandler? EventCreatedOrLoaded;
         public event EventHandler? EventCreated;
         public event EventHandler? EventLoaded;
         public event EventHandler? EventClosed;
@@ -47,34 +48,20 @@ namespace BalkenBlick.Services
             Directory.CreateDirectory(Path.Combine(eventPath, "Attempt-Export"));
 
             var dbPath = Path.Combine(eventPath, "event.db");
-            await InitializeDatabaseAsync(dbPath);
 
             Debug.WriteLine($"New Event created: Name: {eventName}   Path: {eventPath}");
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);
             EventCreated?.Invoke(this, EventArgs.Empty);
         }
 
-        private async Task LoadEventAsync(string eventPath)
+        public async Task LoadEventAsync(string eventPath)
         {
 
         }
 
-        private async Task InitializeDatabaseAsync(string dbPath)
+        public async Task CloseEventAsync()
         {
-            var connectionString = $"Data Source={dbPath}";
-            using var connection = new SqliteConnection(connectionString);
-            await connection.OpenAsync();
 
-            var command = connection.CreateCommand();
-            command.CommandText =
-            @"
-                CREATE TABLE IF NOT EXISTS Attempts (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Timestamp TEXT NOT NULL,
-                    Details TEXT
-                );
-            ";
-            await command.ExecuteNonQueryAsync();
         }
     }
 }
