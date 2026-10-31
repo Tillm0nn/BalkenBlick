@@ -120,7 +120,7 @@
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                         />
                                 <Button Content="Löschen"
-                                        Command="{Binding AthleteVm.RemoveAthleteCommand}"
+                                        Command="{Binding AthleteVm.DeleteSelectedAthleteCommand}"
                                         Classes="Bordered"
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                         />    
@@ -137,7 +137,7 @@
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding SequenceNumber}" IsReadOnly="True" Width="55" />
                                     <DataGridTextColumn Header="Bib" Binding="{Binding Bib}" Width="70" />
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="Name" Binding="{Binding AthleteName}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -163,7 +163,7 @@
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding AttemptNumber}" IsReadOnly="True" Width="55" />
-                                    <DataGridTextColumn Header="Uhrzeit" Binding="{Binding Timestamp}" IsReadOnly="True" Width="*" />
+                                    <DataGridTextColumn Header="Uhrzeit" Binding="{Binding AttemptTime}" IsReadOnly="True" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>

@@ -1,21 +1,25 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using BalkenBlick.Models;
+using BalkenBlick.Persistence;
+using BalkenBlick.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using BalkenBlick.Models;
-using System.Collections.ObjectModel;
 using OpenCvSharp.XFeatures2D;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
 {
     public partial class AthleteManagementViewModel : ObservableObject  
     {
-        // Die Liste aller Athleten
-        [ObservableProperty]
-        private ObservableCollection<AthleteModel> _athletes = new(); //[cite: 8]
+        private readonly IAthleteService _athleteService;
 
+        // Die Liste aller Athleten
+        public ObservableCollection<AthleteModel> Athletes { get; set; } = new();
+        
         // Der aktuell in der Tabelle ausgewählte Athlet
         [ObservableProperty]
         private AthleteModel? _selectedAthlete;
@@ -26,28 +30,80 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private int? _activeBibInputBox;
 
-        [RelayCommand]
-        private void AddAthlete(int? bibValue = null)
+        public AthleteManagementViewModel(IAthleteService athleteService)
         {
-            // Logik, um einen neuen Athleten hinzuzufügen
-            var newAthlete = new AthleteModel
-            {
-                SequenceNumber = Athletes.Count + 1,
-                Name = "Neuer Athlet",
-                Bib = bibValue
-            };
-            Athletes.Add(newAthlete);
+            _athleteService = athleteService;
         }
 
         [RelayCommand]
-        private void RemoveAthlete()
+        public async Task LoadDataAsync()
         {
-            // Logik, um den ausgewählten Athleten zu entfernen
-            if (SelectedAthlete != null)
+            var entities = await _athleteService.GetAllAthletesAsync();
+            Athletes.Clear();
+
+            foreach (var entity in entities)
             {
-                Athletes.Remove(SelectedAthlete);
-                SelectedAthlete = null; // Optional: Auswahl zurücksetzen
+                var athleteVm = new AthleteModel
+                {
+                    Id = entity.Id,
+                    AthleteName = entity.Name,
+                    Bib = entity.Bib,
+                    SequenceNumber = entity.SequenceNumber
+                };
+
+                // Versuche mappen
+                foreach (var attempt in entity.Attempts)
+                {
+                    athleteVm.Attempts.Add(new AttemptModel
+                    {
+                        Id = attempt.Id,
+                        AttemptNumber = attempt.AttemptNumber,
+                        AttemptTime = attempt.Timestamp
+                    });
+                }
+
+                Athletes.Add(athleteVm);
             }
+        }
+
+        [RelayCommand]
+        public async Task AddAthleteAsync(int? bib)
+        {
+            // Entity erstellen
+            var newEntity = new AthleteEntity
+            {
+                Name = "Neuer Athlet",
+                Bib = bib,
+                SequenceNumber = Athletes.Count + 1
+            };
+
+            // In DB speichern (Service generiert ID)
+            await _athleteService.AddAthleteAsync(newEntity);
+
+            // UI sofort aktualisieren
+            var newVm = new AthleteModel
+            {
+                Id = newEntity.Id,
+                AthleteName = newEntity.Name,
+                SequenceNumber = newEntity.SequenceNumber
+            };
+
+            Athletes.Add(newVm);
+        }
+
+        [RelayCommand]
+        public async Task DeleteSelectedAthleteAsync()
+        {
+            if (SelectedAthlete == null) return;
+
+            int idToDelete = SelectedAthlete.Id;
+
+            // In DB löschen über den Service
+            await _athleteService.DeleteAthleteAsync(idToDelete);
+
+            // UI sofort aktualisieren (fliegt direkt aus dem DataGrid)
+            Athletes.Remove(SelectedAthlete);
+            SelectedAthlete = null;
         }
 
         public void AddAttempt()
@@ -59,7 +115,7 @@ namespace BalkenBlick.ViewModels
                 if(athlete == null)
                 {
                     //Athlet mit nicht vorhandener Bib hinzufügen
-                    AddAthlete(ActiveBibInputBox.Value);
+                    AddAthleteAsync(ActiveBibInputBox.Value);
                 }
             }
 
@@ -78,11 +134,6 @@ namespace BalkenBlick.ViewModels
             {
                 athlete.Attempts.Remove(attempt);
             }
-        }
-        public AthleteManagementViewModel()
-        {
-            Athletes.Add(new AthleteModel { SequenceNumber = 1, Bib = 101, Name = "Max Mustermann" });
-            Athletes.Add(new AthleteModel { SequenceNumber = 2, Bib = 102, Name = "Erika Musterfrau" });
         }
     }
 }

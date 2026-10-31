@@ -2,6 +2,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using BalkenBlick.Models;
+using BalkenBlick.Persistence;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Camera.Interfaces;
@@ -28,7 +29,7 @@ public partial class App : Application
         var collection = new ServiceCollection();
 
         // Services registrieren
-        collection.AddSingleton<Services.Camera.IEventService, EventService>();
+        collection.AddSingleton<IEventService, EventService>();
         collection.AddDbContextFactory<EventDbContext>();
         collection.AddTransient<IDialogService, DialogService>();
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
