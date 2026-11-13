@@ -1,12 +1,13 @@
 ﻿using System;
 using System.Threading.Tasks;
 using BalkenBlick.Models;
+using BalkenBlick.Persistence;
 
 namespace BalkenBlick.Services
 {
     public interface IEventService
     {
-        EventSettingsModel? CurrentEvent { get; set; } // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
+        EventEntity? CurrentEvent { get;} // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
         bool HasEventContext { get; } // Property, öffentlich, gibt es aktuell ein geöffnetes Event? 
 
         event EventHandler? CurrentEventChanged; // Event das gefeuert wird, wenn sich etwas am Current Event ändert.

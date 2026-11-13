@@ -12,7 +12,9 @@ namespace BalkenBlick.Services
     {
         private readonly IAppSettingsService _appSettingsService;
 
-        public EventSettingsModel? CurrentEvent { get; set; }
+        private EventSettingsModel? _currentEvent; // Erstellt ein privates Feld vom Typ EventSettingsModel, das das aktuelle Event speichert.
+
+        public EventSettingsModel? CurrentEvent => _currentEvent; // Erstellt eine öffentliche Property, die das aktuelle Event zurückgibt. Sie ist nur lesbar, da sie keinen Setter hat.
 
         public bool HasEventContext => CurrentEvent != null &&
                                        !string.IsNullOrWhiteSpace(CurrentEvent.EventName) &&
@@ -37,7 +39,7 @@ namespace BalkenBlick.Services
                 : Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
 
             // 1. Model zentral anlegen
-            CurrentEvent = new EventSettingsModel
+            _currentEvent = new EventSettingsModel
             {
                 EventName = eventName,
                 EventPath = eventPath

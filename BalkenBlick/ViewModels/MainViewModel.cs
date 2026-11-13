@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using System;
 using System.Collections.ObjectModel;
 using BalkenBlick.Services;
+using System.Runtime.InteropServices.ObjectiveC;
 
 namespace BalkenBlick.ViewModels;
 
@@ -69,6 +70,8 @@ public partial class MainViewModel : ViewModelBase
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
 
+        _eventService.CurrentEventChanged += OnEventCurrentEventChanged;
+
         _appSettingsService.LoadSettingsAsync();
     }
 
@@ -92,6 +95,12 @@ public partial class MainViewModel : ViewModelBase
 
             OnPropertyChanged(nameof(CameraRecordingVm));
         }
+    }
+
+    //Event Logik
+    void OnEventCurrentEventChanged(object? sender, EventArgs e)
+    {
+
     }
 
     //======================================================

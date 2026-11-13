@@ -4,7 +4,7 @@ using BalkenBlick.Services.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Threading.Tasks;
-
+using System;
 namespace BalkenBlick.ViewModels
 {
     public partial class EventSettingsViewModel : ObservableObject
@@ -13,18 +13,33 @@ namespace BalkenBlick.ViewModels
         private readonly IDialogService _dialogService;
         private readonly IAppSettingsService _appSettingsService;
 
-        public EventSettingsModel? EventSettingsModel => _eventService.CurrentEvent;
+        public EventSettingsModel? EventSettingsModel => _eventService.CurrentEvent;  
 
         [ObservableProperty]
         private string _currentEventNameDisplay = "Kein Event ausgewählt";
 
         public bool HasEventContext => _eventService.HasEventContext;
 
-        public EventSettingsViewModel(IEventService eventService, IAppSettingsService appSettingsService, IDialogService dialogService)
+        public EventSettingsViewModel(
+            IEventService eventService,
+            IAppSettingsService appSettingsService,
+            IDialogService dialogService)
         {
             _eventService = eventService;
-            _dialogService = dialogService;
             _appSettingsService = appSettingsService;
+            _dialogService = dialogService;
+
+            _eventService.CurrentEventChanged += OnCurrentEventChanged;
+        }
+
+        private void OnCurrentEventChanged(object? sender, EventArgs e)
+        {
+            CurrentEventNameDisplay =
+                _eventService.CurrentEvent?.EventName
+                ?? "Kein Event ausgewählt";
+
+            OnPropertyChanged(nameof(EventSettingsModel));
+            OnPropertyChanged(nameof(HasEventContext));
         }
 
         [RelayCommand]
@@ -52,7 +67,7 @@ namespace BalkenBlick.ViewModels
                 if (!string.IsNullOrWhiteSpace(selectedEventName))
                 {
                     // Zentral über den Service erzeugen lassen
-                    await _eventService.CreateNewEventAsync(selectedEventName);
+                    // await _eventService.CreateNewEventAsync(selectedEventName);
 
                     CurrentEventNameDisplay = selectedEventName;
                     OnPropertyChanged(nameof(EventSettingsModel));
