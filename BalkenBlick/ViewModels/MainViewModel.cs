@@ -56,8 +56,8 @@ public partial class MainViewModel : ViewModelBase
     //Konstruktor
     //======================================================
     public MainViewModel(
-        EventSettingsViewModel eventSettingsVm,
         IAppSettingsService appSettingsService,
+        EventSettingsViewModel eventSettingsVm,
         ICameraDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,

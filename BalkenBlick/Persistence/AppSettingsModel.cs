@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace BalkenBlick.Models
+namespace BalkenBlick.Persistence
 {
     public class AppSettingsModel
     {
