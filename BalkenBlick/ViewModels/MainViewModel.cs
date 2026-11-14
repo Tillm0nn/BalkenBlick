@@ -11,6 +11,7 @@ using System;
 using System.Collections.ObjectModel;
 using BalkenBlick.Services;
 using System.Runtime.InteropServices.ObjectiveC;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels;
 
@@ -71,8 +72,6 @@ public partial class MainViewModel : ViewModelBase
         _pipelineFactory = pipelineFactory;
 
         _eventService.CurrentEventChanged += OnEventCurrentEventChanged;
-
-        _appSettingsService.LoadSettingsAsync();
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)

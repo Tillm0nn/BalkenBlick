@@ -39,6 +39,7 @@ public partial class App : Application
         {
             return ActivatorUtilities.CreateInstance<CameraPipelineService>(provider, cameraDetails);
         });
+        collection.AddSingleton<ILogService, LogService>();
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteManagementViewModel>();
@@ -52,6 +53,11 @@ public partial class App : Application
 
         // Container bauen
         Services = collection.BuildServiceProvider();
+
+        // 2. Einstellungen laden, bevor das Hauptfenster angezeigt wird
+        Services.GetRequiredService<ILogService>().LogAsync("Einstellungen werden geladen...").GetAwaiter().GetResult();
+        Services.GetRequiredService<IAppSettingsService>().LoadSettingsAsync().GetAwaiter().GetResult(); // Warten, bis die Einstellungen geladen sind, bevor das Hauptfenster angezeigt wird
+        Services.GetRequiredService<ILogService>().LogAsync("Einstellungen geladen.").GetAwaiter().GetResult();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
