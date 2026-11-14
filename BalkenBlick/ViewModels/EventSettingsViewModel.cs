@@ -40,7 +40,7 @@ namespace BalkenBlick.ViewModels
         {
             if (HasEventContext)
             {
-                CurrentEventNameDisplay = _eventService.CurrentEvent.EventName;
+                CurrentEventNameDisplay = _eventService.CurrentEvent?.EventName ?? throw new InvalidOperationException("Event name is null");
             }
             else
             {

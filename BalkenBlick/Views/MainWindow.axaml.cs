@@ -51,7 +51,7 @@ public partial class MainWindow : Window
             // 1. Hole das MainViewModel aus dem DataContext des Fensters
             if (DataContext is MainViewModel mainVm)
             {
-                mainVm.AthleteVm.AddAttempt();
+                mainVm.AthleteVm.AddAttemptAsync();
             }
 
             e.Handled = true;

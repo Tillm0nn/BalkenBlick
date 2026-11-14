@@ -106,7 +106,7 @@ namespace BalkenBlick.ViewModels
             SelectedAthlete = null;
         }
 
-        public void AddAttempt()
+        public async Task AddAttemptAsync()
         {
             var athlete = SelectedAthlete;
 
@@ -115,7 +115,7 @@ namespace BalkenBlick.ViewModels
                 if(athlete == null)
                 {
                     //Athlet mit nicht vorhandener Bib hinzufügen
-                    AddAthleteAsync(ActiveBibInputBox.Value);
+                    await AddAthleteAsync(ActiveBibInputBox.Value);
                 }
             }
 

@@ -26,9 +26,9 @@ namespace BalkenBlick.Services
             _logService = logService;
         }
 
-        public async Task CreateNewEventAsync(string eventName)
+        public async Task CreateNewEventAsync(string? eventName)
         {
-            var eventPath = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
+            var eventPath = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName ?? "");
 
             if (Directory.Exists(eventPath) || File.Exists(eventPath) || eventPath == _appSettingsService.CurrentSettings.BaseDirectory || eventName == "Neues Event")
             {

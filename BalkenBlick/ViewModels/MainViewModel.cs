@@ -62,13 +62,17 @@ public partial class MainViewModel : ViewModelBase
         ICameraDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
-        Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
+        Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory,
+        IAppSettingsService appSettingsService,
+        ILogService logService)
     {
         _playbackService = mkvPlaybackService;
         _eventService = eventService;
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
+        _appSettingsService = appSettingsService;
+        _logService = logService;
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
