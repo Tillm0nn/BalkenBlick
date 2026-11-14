@@ -2,12 +2,14 @@
 using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services;
+using BalkenBlick.Services.Camera;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenCvSharp.XFeatures2D;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -111,7 +113,6 @@ namespace BalkenBlick.ViewModels
             Athletes.Add(newVm);
         }
 
-        [RelayCommand]
         public async Task EditSelectedAthleteAsync()
         {
             if (SelectedAthlete == null) return;
@@ -158,18 +159,41 @@ namespace BalkenBlick.ViewModels
 
             if (athlete != null)
             {
-                athlete.Attempts.Add(new AttemptModel());
+                athlete.Attempts.Add(new AttemptModel{AttemptNumber = athlete.Attempts.Count + 1, AttemptTime = DateTime.Now});
+
+                int mkvFrameNumber = 123456789; // TODO: Replace Frame Number with Currently Displayed Frame.
+
+                await _athleteService.AddAttemptAsync(new AttemptEntity
+                {
+                    AthleteEntityId = athlete.Id,
+                    AttemptNumber = athlete.Attempts.Count,
+                    Timestamp = DateTime.Now,
+                    MkvFrameNumber = mkvFrameNumber
+                });
             }
 
             SelectedAthlete = athlete; // Set the selected athlete to the one we just added an attempt for
             ActiveBibInputBox = null; // Reset the active input box after adding an attempt
         }
 
-        private void RemoveAttempt(AthleteModel athlete, AttemptModel attempt)
+        [RelayCommand]
+        private async Task DeleteSelectedAttemptAsync()
         {
+
+            Debug.WriteLine($"DeleteSelectedAttemptAsync called. SelectedAthlete: {SelectedAthlete?.AthleteName}, SelectedAttempt: {SelectedAttempt?.AttemptNumber}");
+            var athlete = SelectedAthlete;
+            var attempt = SelectedAttempt;
+
             if (athlete != null && attempt != null)
             {
+                // Remove the attempt from the athlete's list
                 athlete.Attempts.Remove(attempt);
+                
+                // Delete the attempt from the database
+                await _athleteService.DeleteAttemptAsync(attempt.Id);
+                
+                // Reset the selected attempt
+                SelectedAttempt = null;
             }
         }
     }

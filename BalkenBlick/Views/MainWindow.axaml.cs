@@ -47,10 +47,9 @@ public partial class MainWindow : Window
             PreviewToggleButton.IsChecked = !PreviewToggleButton.IsChecked;
         }
 
-        if (e.Key == Key.OemPlus)
+        if (e.Key == Key.OemPlus) // OemPlus is the '+' key on many keyboards
         {
-            // 1. Hole das MainViewModel aus dem DataContext des Fensters
-            if (DataContext is MainViewModel mainVm)
+            if (DataContext is MainViewModel mainVm && mainVm.AthleteVm != null)
             {
                 mainVm.AthleteVm.AddAttemptAsync();
             }

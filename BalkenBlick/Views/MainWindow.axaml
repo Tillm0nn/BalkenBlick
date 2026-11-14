@@ -152,12 +152,14 @@
                                     Content="Löschen" Classes="Bordered"
                                     HorizontalAlignment="Left"
                                     Margin="0,4,0,0"
+                                    Command="{Binding AthleteVm.DeleteSelectedAttemptCommand}"
                                     IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                     />
 
                             <DataGrid x:Name="AttemptsGrid"
                                       IsReadOnly="True"
                                       GridLinesVisibility="All"
+                                      SelectedItem="{Binding AthleteVm.SelectedAttempt}"
                                       ItemsSource="{Binding AthleteVm.SelectedAthlete.Attempts}"
                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       >
