@@ -10,4 +10,6 @@ namespace BalkenBlick.Models
         public string EventName { get; set; } = "Neues Event";
         public string? EventPath { get; set; }
     }
+
+    //TODO Delete?
 }

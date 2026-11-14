@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using BalkenBlick.Models;
 using BalkenBlick.ViewModels;
 using System;
 using System.Linq;
@@ -72,5 +73,11 @@ public partial class MainWindow : Window
             // Event als behandelt markieren, damit es nicht vom Window weitergereicht wird
             e.Handled = true;
         }
+    }
+
+    private async void AthletesGrid_CellEditEnded(object? sender, DataGridCellEditEndedEventArgs e)
+    {
+        if (DataContext is not MainViewModel mainVm) return;
+        await mainVm.AthleteVm.EditSelectedAthleteAsync();
     }
 }

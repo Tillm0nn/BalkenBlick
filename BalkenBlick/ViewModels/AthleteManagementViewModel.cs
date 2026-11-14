@@ -12,10 +12,14 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+
+//TODO: Adjust Sequence Number, when Athlete is deleted. Currenty not adjustet, wich leads, when adding a new Athlete to duploicated sequence number.
+
 namespace BalkenBlick.ViewModels
 {
     public partial class AthleteManagementViewModel : ObservableObject  
     {
+        private readonly IEventService _eventService;
         private readonly IAthleteService _athleteService;
 
         // Die Liste aller Athleten
@@ -31,9 +35,24 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private int? _activeBibInputBox;
 
-        public AthleteManagementViewModel(IAthleteService athleteService)
+        public AthleteManagementViewModel(IAthleteService athleteService, IEventService eventService)
         {
             _athleteService = athleteService;
+            _eventService = eventService;
+
+            _eventService.CurrentEventChanged += OnCurrentEventChanged;
+        }
+
+        private void OnCurrentEventChanged(object? sender, EventArgs e)
+        {
+            if (_eventService.HasEventContext)
+            {
+                LoadDataAsync().GetAwaiter().GetResult();
+            }
+            else
+            {
+                Athletes.Clear();
+            }
         }
 
         [RelayCommand]
@@ -67,7 +86,6 @@ namespace BalkenBlick.ViewModels
             }
         }
 
-
         [RelayCommand]
         public async Task AddAthleteAsync(int? bib)
         {
@@ -91,6 +109,23 @@ namespace BalkenBlick.ViewModels
             };
 
             Athletes.Add(newVm);
+        }
+
+        [RelayCommand]
+        public async Task EditSelectedAthleteAsync()
+        {
+            if (SelectedAthlete == null) return;
+
+            // Entity erstellen
+            var entityToUpdate = new AthleteEntity
+            {
+                Id = SelectedAthlete.Id,
+                Name = SelectedAthlete.AthleteName,
+                Bib = SelectedAthlete.Bib,
+                SequenceNumber = SelectedAthlete.SequenceNumber
+            };
+            // In DB aktualisieren
+            await _athleteService.EditAthleteAsync(entityToUpdate);
         }
 
         [RelayCommand]

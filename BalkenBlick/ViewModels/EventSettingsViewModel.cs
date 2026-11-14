@@ -90,7 +90,11 @@ namespace BalkenBlick.ViewModels
         [RelayCommand]
         private async Task OpenEventAsync()
         {
-            // Logik zum Öffnen, Fenster hinzufügen in dem User Event Path auswählen kann. Danach _eventService.LoadEventAsync(path) aufrufen.
+            string? selectedPath = await _dialogService.ShowFolderPickerAsync("Event Ordner auswählen");
+            if (!string.IsNullOrEmpty(selectedPath))
+            {
+                await _eventService.LoadEventAsync(selectedPath);
+            }
         }
 
         [RelayCommand]

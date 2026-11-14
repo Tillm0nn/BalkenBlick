@@ -106,6 +106,7 @@ public partial class MainViewModel : ViewModelBase
         if (_eventService.HasEventContext)
         {
             _logService.LogAsync($"Current Event changed to: {_eventService.CurrentEvent?.EventName}");
+            
 
         }
         else

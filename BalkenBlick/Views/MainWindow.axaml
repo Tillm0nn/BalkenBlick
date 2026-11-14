@@ -132,6 +132,7 @@
                                       ItemsSource="{Binding AthleteVm.Athletes}"
                                       SelectedItem="{Binding AthleteVm.SelectedAthlete}"
                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                                      CellEditEnded="AthletesGrid_CellEditEnded"
                                       >
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="#" Binding="{Binding SequenceNumber}" IsReadOnly="True" Width="55" />
