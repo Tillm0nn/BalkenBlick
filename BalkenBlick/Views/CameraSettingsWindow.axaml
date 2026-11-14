@@ -65,7 +65,7 @@
                 <Grid Grid.Row="0" ColumnDefinitions="*,120">
                     <TextBlock Grid.Column="0" Text="Nötige Varianz pro Pixel, höherer Wert löst später aus (5-50)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding Settings.MotionVarThreshold}"
+                                   Value="{Binding CurrentAppSettings.MotionVarThreshold}"
                                    Minimum="5" Maximum="50"
                                    PlaceholderText="25"
                                    FormatString="0"
@@ -77,7 +77,7 @@
                 <Grid Grid.Row="1" ColumnDefinitions="*,120">
                     <TextBlock Grid.Column="0" Text="Anpassungsgeschwindigkeit des Hintergrunds; höherer Wert ist unempfindlicher gegen Veränderungen (10–400)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding Settings.MotionHistoryFramesCount}"
+                                   Value="{Binding CurrentAppSettings.MotionHistoryFramesCount}"
                                    Minimum="10" Maximum="400"
                                    PlaceholderText="50"
                                    FormatString="0"
@@ -89,7 +89,7 @@
                 <Grid Grid.Row="2" ColumnDefinitions="*,120">
                     <TextBlock Grid.Column="0" Text="Nötige Anzahl veränderter Pixel, höherer Wert löst nur bei großen Bewegungen aus (200–10.000)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding Settings.MotionPixelThreshold}"
+                                   Value="{Binding CurrentAppSettings.MotionPixelThreshold}"
                                    Minimum="200" Maximum="10000"
                                    PlaceholderText="1000"
                                    FormatString="0"

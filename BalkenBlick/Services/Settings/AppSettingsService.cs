@@ -8,6 +8,8 @@ namespace BalkenBlick.Services.Settings
 {
     public class AppSettingsService : IAppSettingsService
     {
+        private readonly ILogService _logService;
+
         private readonly string _settingsFilePath;
 
         // Das ist die zentrale Instanz im Arbeitsspeicher (Single Source of Truth)
@@ -16,36 +18,48 @@ namespace BalkenBlick.Services.Settings
         // Event das bei Änderungen ausgelöst wird, damit andere Teile der App reagieren können
         public event EventHandler? SettingsChanged;
 
-        public AppSettingsService()
+        public AppSettingsService(ILogService logService)
         {
+            _logService = logService;
+
             var appDataFolder = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "BalkenBlick"
             );
+            
             Directory.CreateDirectory(appDataFolder);
             _settingsFilePath = Path.Combine(appDataFolder, "settings.json");
+
+            _logService.LogAsync($"AppSettingsService initialized. Settings file path: {_settingsFilePath}").GetAwaiter().GetResult();
         }
 
         public async Task LoadSettingsAsync()
         {
+            await _logService.LogAsync($"Loading settings from {_settingsFilePath}");
+
             try
             {
                 if (File.Exists(_settingsFilePath))
                 {
-                    var jsonString = await File.ReadAllTextAsync(_settingsFilePath);
+                    await _logService.LogAsync("Settings file Found!");
+                    var jsonString = File.ReadAllText(_settingsFilePath);
+                    await _logService.LogAsync($"Settings file content: {jsonString}");
                     CurrentSettings = JsonSerializer.Deserialize<AppSettingsModel>(jsonString) ?? new();
                 }
                 else
                 {
                     // Wenn keine da ist, Standardwerte speichern
+                    await _logService.LogAsync($"Settings file not found. Creating default settings.");
                     await SaveSettingsAsync();
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Fehler beim Laden: {ex.Message}");
+                await _logService.LogAsync($"Error loading settings: {ex.Message}. Using Fallback settings.");
                 CurrentSettings = new();
             }
+
+            await _logService.LogAsync($"Settings loaded: {JsonSerializer.Serialize(CurrentSettings)}");
         }
 
         public async Task SetBaseDirectoryAsync(string baseDirectory)

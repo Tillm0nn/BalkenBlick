@@ -40,9 +40,8 @@
             <MenuItem Header="Event">
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
                 <MenuItem Header="Öffnen" Command="{Binding EventSettingsVm.OpenEventCommand}" />
-                <MenuItem Header="Speichern" Command="{Binding EventSettingsVm.SaveEventCommand}" />
                 <MenuItem Header="Verzeichnis wählen..." Command="{Binding EventSettingsVm.ChooseDirectoryCommand}" IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
-                <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.SaveAndExitEventCommand}" />
+                <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.ExitEventCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
                 <MenuItem Header="Kamera auswählen..." Command="{Binding OpenCameraSelectorCommand}" />

@@ -10,12 +10,10 @@ namespace BalkenBlick.Services.Settings
 {
     public class LogService : ILogService
     {
-        private readonly IAppSettingsService _appSettingsService;
         bool log = true; // TODO: Log-Level aus den Einstellungen laden, z.B. _appSettingsService.CurrentSettings.LogLevel
 
-        public LogService(IAppSettingsService appSettingsService)
+        public LogService()
         {
-            _appSettingsService = appSettingsService;
             if (log == true)
             {
                 Debug.WriteLine($"[{DateTime.Now}] LogService initialized.");

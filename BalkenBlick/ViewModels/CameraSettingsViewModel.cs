@@ -12,6 +12,11 @@ namespace BalkenBlick.ViewModels;
 
 public partial class CameraSettingsViewModel : ViewModelBase
 {
+    private readonly ILogService _logService;
+    private readonly IAppSettingsService _appSettingsService;
+
+    public AppSettingsModel CurrentAppSettings => _appSettingsService.CurrentSettings;
+    
     public Action? CloseAction { get; set; }
     public Action<CameraDeviceInfo?>? SettingsAppliedAction { get; set; }
 
@@ -43,9 +48,11 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private double selectedFps = 30.0;
 
-    public CameraSettingsViewModel(CameraDeviceInfo? cameraDeviceInfo)
+    public CameraSettingsViewModel(CameraDeviceInfo? cameraDeviceInfo, ILogService logService, IAppSettingsService appSettingsService)
     {
         CurrentCamera = cameraDeviceInfo;
+        _logService = logService;
+        _appSettingsService = appSettingsService;
 
         if (CurrentCamera != null)
         {

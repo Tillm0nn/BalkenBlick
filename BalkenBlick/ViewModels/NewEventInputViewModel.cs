@@ -33,9 +33,6 @@ namespace BalkenBlick.ViewModels
         [RelayCommand]
         private void Ok()
         {
-            if (string.IsNullOrWhiteSpace(EventNameInput))
-                return;
-
             EventCreatedAction?.Invoke(EventNameInput);
         }
 

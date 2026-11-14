@@ -21,6 +21,8 @@ public partial class MainViewModel : ViewModelBase
     // Services
     //======================================================
     private readonly IEventService _eventService;
+    private readonly IAppSettingsService _appSettingsService;
+    private readonly ILogService _logService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
@@ -67,8 +69,6 @@ public partial class MainViewModel : ViewModelBase
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
-
-        _eventService.CurrentEventChanged += OnEventCurrentEventChanged;
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
@@ -137,7 +137,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails);
+        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails, _logService, _appSettingsService);
 
         var settingsWindow = new CameraSettingsWindow
         {

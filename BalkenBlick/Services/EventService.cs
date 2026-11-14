@@ -28,12 +28,14 @@ namespace BalkenBlick.Services
 
         public async Task CreateNewEventAsync(string eventName)
         {
-            if (string.IsNullOrWhiteSpace(eventName)) {
-                eventName = "Neues Event" + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
+            var eventPath = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
+
+            if (Directory.Exists(eventPath) || File.Exists(eventPath) || eventPath == _appSettingsService.CurrentSettings.BaseDirectory || eventName == "Neues Event")
+            {
+                eventName = "Neues Event" + DateTime.Now.ToString("yyyyMMdd_HHmmss");
+                eventPath = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
                 await _logService.LogAsync($"Event Name empty, creating default: {eventName}");
             }
-            
-            var eventPath = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, eventName);
 
             CurrentEvent = new EventEntity
             {
