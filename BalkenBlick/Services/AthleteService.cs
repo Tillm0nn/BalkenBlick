@@ -1,5 +1,6 @@
 ﻿using BalkenBlick.Persistence;
 using Microsoft.EntityFrameworkCore;
+using OpenCvSharp.Bioinspired;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -33,6 +34,14 @@ namespace BalkenBlick.Services
             return athleteEntity;
         }
 
+        public async Task<AthleteEntity> EditAthleteAsync(AthleteEntity athleteEntity)
+        {
+            using var context = _eventDbFactory.CreateDbContext();
+            context.Athletes.Update(athleteEntity);
+            await context.SaveChangesAsync();
+            return athleteEntity;
+        }
+
         public async Task DeleteAthleteAsync(int athleteId)
         {
             using var context = _eventDbFactory.CreateDbContext();
@@ -40,6 +49,25 @@ namespace BalkenBlick.Services
 
             context.Athletes.Attach(athleteEntityToDelete);
             context.Athletes.Remove(athleteEntityToDelete);
+
+            await context.SaveChangesAsync();
+        }
+
+        public async Task<AttemptEntity> AddAttemptAsync(AttemptEntity attemptEntity)
+        {
+            using var context = _eventDbFactory.CreateDbContext();
+            context.Attempts.Add(attemptEntity);
+            await context.SaveChangesAsync();
+            return attemptEntity;
+        }
+
+        public async Task DeleteAttemptAsync(int attemptId)
+        {
+            using var context = _eventDbFactory.CreateDbContext();
+            var attemptEntityToDelete = new AttemptEntity { Id = attemptId };
+
+            context.Attempts.Attach(attemptEntityToDelete);
+            context.Attempts.Remove(attemptEntityToDelete);
 
             await context.SaveChangesAsync();
         }

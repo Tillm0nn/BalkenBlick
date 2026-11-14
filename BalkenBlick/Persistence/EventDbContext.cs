@@ -22,7 +22,7 @@ namespace BalkenBlick.Persistence
 
         public DbSet<EventEntity> EventSettings => Set<EventEntity>();
         public DbSet<AthleteEntity> Athletes => Set<AthleteEntity>();
-        public DbSet<AttemptEntity> Attemps => Set<AttemptEntity>();
+        public DbSet<AttemptEntity> Attempts => Set<AttemptEntity>();
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {

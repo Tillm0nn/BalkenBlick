@@ -10,6 +10,9 @@ namespace BalkenBlick.Services
     {
         Task<List<AthleteEntity>> GetAllAthletesAsync();
         Task<AthleteEntity> AddAthleteAsync(AthleteEntity athleteEntity);
+        Task<AthleteEntity> EditAthleteAsync(AthleteEntity athleteEntity);
         Task DeleteAthleteAsync(int athleteId);
+        Task<AttemptEntity> AddAttemptAsync(AttemptEntity attemptEntity);
+        Task DeleteAttemptAsync(int attemptId);
     }
 }
