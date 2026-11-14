@@ -16,6 +16,10 @@ namespace BalkenBlick.Services.Settings
         public LogService(IAppSettingsService appSettingsService)
         {
             _appSettingsService = appSettingsService;
+            if (log == true)
+            {
+                Debug.WriteLine($"[{DateTime.Now}] LogService initialized.");
+            }
         }
 
         public async Task LogAsync(string message)

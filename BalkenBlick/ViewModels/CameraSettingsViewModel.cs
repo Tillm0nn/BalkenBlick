@@ -12,10 +12,6 @@ namespace BalkenBlick.ViewModels;
 
 public partial class CameraSettingsViewModel : ViewModelBase
 {
-    private readonly IAppSettingsService _appSettingsService;
-    public AppSettingsModel Settings => _appSettingsService.CurrentSettings;
-
-
     public Action? CloseAction { get; set; }
     public Action<CameraDeviceInfo?>? SettingsAppliedAction { get; set; }
 
@@ -47,10 +43,8 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private double selectedFps = 30.0;
 
-    public CameraSettingsViewModel(CameraDeviceInfo? cameraDeviceInfo, IAppSettingsService appSettingsService)
+    public CameraSettingsViewModel(CameraDeviceInfo? cameraDeviceInfo)
     {
-        _appSettingsService = appSettingsService;
-
         CurrentCamera = cameraDeviceInfo;
 
         if (CurrentCamera != null)
@@ -75,8 +69,6 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [RelayCommand]
     private async Task ApplyAsync()
     {
-        await _appSettingsService.SaveSettingsAsync();
-
         if (SelectedResolution == null || CurrentCamera == null) return;
 
         // Direktes Übernehmen ohne blockierenden Kamera-Test

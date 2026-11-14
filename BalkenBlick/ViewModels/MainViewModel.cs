@@ -20,7 +20,6 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     // Services
     //======================================================
-    private readonly IAppSettingsService _appSettingsService;
     private readonly IEventService _eventService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
@@ -57,14 +56,12 @@ public partial class MainViewModel : ViewModelBase
     //Konstruktor
     //======================================================
     public MainViewModel(
-        IAppSettingsService appSettingsService,
         EventSettingsViewModel eventSettingsVm,
         ICameraDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory)
     {
-        _appSettingsService = appSettingsService;
         _playbackService = mkvPlaybackService;
         _eventService = eventService;
         CameraDisplayService = cameraDisplayService;
@@ -140,7 +137,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails, _appSettingsService);
+        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails);
 
         var settingsWindow = new CameraSettingsWindow
         {
