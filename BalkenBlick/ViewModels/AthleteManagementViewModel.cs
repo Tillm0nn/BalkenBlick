@@ -1,4 +1,5 @@
-﻿using BalkenBlick.Models;
+﻿using Avalonia.Data;
+using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -65,6 +66,7 @@ namespace BalkenBlick.ViewModels
                 Athletes.Add(athleteVm);
             }
         }
+
 
         [RelayCommand]
         public async Task AddAthleteAsync(int? bib)

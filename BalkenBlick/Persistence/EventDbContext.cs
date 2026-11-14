@@ -5,19 +5,25 @@ using BalkenBlick.Services;
 using BalkenBlick.Models;
 using Microsoft.EntityFrameworkCore;
 using System.IO;
+using BalkenBlick.Services.Settings;
 
 namespace BalkenBlick.Persistence
 {
     public class EventDbContext : DbContext
     {
         private readonly IEventService _eventService;
+        private readonly ILogService _logService;
 
         public EventDbContext(
             DbContextOptions<EventDbContext> options,
-            IEventService eventService)
+            IEventService eventService,
+            ILogService logService)
             : base(options)
         {
             _eventService = eventService;
+            _logService = logService;
+
+            Database.EnsureCreated(); // Erstellt die Datenbank, wenn sie noch nicht existiert
         }
 
         public DbSet<EventEntity> EventSettings => Set<EventEntity>();

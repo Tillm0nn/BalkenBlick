@@ -63,6 +63,7 @@ public partial class MainViewModel : ViewModelBase
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory,
+        AthleteManagementViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
         ILogService logService)
     {
@@ -71,8 +72,10 @@ public partial class MainViewModel : ViewModelBase
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
+        _athleteVm = athleteManagementViewModel;
         _appSettingsService = appSettingsService;
         _logService = logService;
+
     }
 
     partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
@@ -100,7 +103,15 @@ public partial class MainViewModel : ViewModelBase
     //Event Logik
     void OnEventCurrentEventChanged(object? sender, EventArgs e)
     {
+        if (_eventService.HasEventContext)
+        {
+            _logService.LogAsync($"Current Event changed to: {_eventService.CurrentEvent?.EventName}");
 
+        }
+        else
+        {
+            _logService.LogAsync("Current Event closed.");
+        }
     }
 
     //======================================================

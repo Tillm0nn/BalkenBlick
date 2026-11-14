@@ -48,6 +48,8 @@ namespace BalkenBlick.Services
 
             HasEventContext = true;
 
+            //TODO Event in DB Speichern und laden
+
             await _logService.LogAsync($"New Event created: Name: {eventName}   Path: {eventPath}");
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);
         }

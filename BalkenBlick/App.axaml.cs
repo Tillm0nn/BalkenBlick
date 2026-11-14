@@ -29,10 +29,11 @@ public partial class App : Application
         var collection = new ServiceCollection();
 
         // Services registrieren
+        collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<IEventService, EventService>();
+        collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
         collection.AddTransient<IDialogService, DialogService>();
-        collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraDisplayService, CameraDisplayService>();
         collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();
         collection.AddTransient<Func<CameraDeviceInfo, ICameraPipelineService>>(provider => cameraDetails =>

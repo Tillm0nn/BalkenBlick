@@ -20,7 +20,10 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private string _currentEventNameDisplay = "Kein Event ausgewählt";
 
-        public bool HasEventContext => _eventService.HasEventContext;
+        //public bool HasEventContext => _eventService.HasEventContext;
+
+        [ObservableProperty]
+        private bool _hasEventContext;
 
         public EventSettingsViewModel(
             IEventService eventService,
@@ -38,7 +41,8 @@ namespace BalkenBlick.ViewModels
 
         private void OnCurrentEventChanged(object? sender, EventArgs e)
         {
-            if (HasEventContext)
+            _logService.LogAsync("Current Event changed. Updating EventSettingsViewModel properties.");
+            if (_eventService.HasEventContext)
             {
                 CurrentEventNameDisplay = _eventService.CurrentEvent?.EventName ?? throw new InvalidOperationException("Event name is null");
             }
@@ -47,8 +51,9 @@ namespace BalkenBlick.ViewModels
                 CurrentEventNameDisplay = "Kein Event ausgewählt";
             }
 
+            _logService.LogAsync($"HasEventContext: {_eventService.HasEventContext}");
+            HasEventContext = _eventService.HasEventContext;
             OnPropertyChanged(nameof(EventEntity));
-            OnPropertyChanged(nameof(HasEventContext));
         }
 
         [RelayCommand]
