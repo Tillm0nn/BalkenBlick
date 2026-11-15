@@ -11,6 +11,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using BalkenBlick.Services;
+using Avalonia.Media.Imaging;
 
 namespace BalkenBlick.ViewModels
 {
@@ -18,17 +19,21 @@ namespace BalkenBlick.ViewModels
     {
         private readonly ICameraPipelineService _pipelineService;
         private readonly IMkvPlaybackService _playbackService;
-        private readonly ICameraDisplayService _cameraDisplayService;
+        private readonly IFrameDisplayService _frameDisplayService;
         private readonly IEventService _eventService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
+
 
         [ObservableProperty]
         private bool _isRecording;
 
         [ObservableProperty]
         private bool _isFollowTail;
+
+        [ObservableProperty]
+        private Bitmap? _UiBitmap;
 
         // --- Timeline / Slider Propertys ---
         [ObservableProperty]
@@ -40,15 +45,32 @@ namespace BalkenBlick.ViewModels
         public CameraRecordingViewModel(
             ICameraPipelineService pipelineService,
             IMkvPlaybackService playbackService,
-            ICameraDisplayService cameraDisplayService,
+            IFrameDisplayService cameraDisplayService,
             IEventService eventService)
         {
             _pipelineService = pipelineService;
             _playbackService = playbackService;
-            _cameraDisplayService = cameraDisplayService;
+            _frameDisplayService = cameraDisplayService;
             _eventService = eventService;
 
             _pipelineService.MotionDetected += OnMotionDetected;
+        }
+
+        public void DisplayFrame(Mat? frame)
+        {
+            if (frame == null || frame.Empty())
+            {
+                UiBitmap?.Dispose(); // Altes Frame freigeben
+                UiBitmap = (Bitmap?)null;
+                return;
+            }
+
+            // Konvertierung von Mat zu Avalonia-Bitmap direkt hier gekapselt
+            using var memStream = new MemoryStream(frame.ToBytes());
+            var bitmap = new Bitmap(memStream);
+
+            UiBitmap?.Dispose(); // Altes Frame freigeben
+            UiBitmap = bitmap;
         }
 
         private void OnMotionDetected(object? sender, MotionFrameItem e)
@@ -62,7 +84,7 @@ namespace BalkenBlick.ViewModels
             if (IsFollowTail)
             {
                 // Nur wenn Follow Tail an ist: UI mit dem neuesten Bewegungs-Frame versorgen
-                _cameraDisplayService.UpdateFrame(e.Frame);
+                _frameDisplayService.UpdateFrame(e.Frame);
 
                 // Slider automatisch auf das neueste Event schieben
                 _isProgrammaticChange = true;
@@ -103,7 +125,7 @@ namespace BalkenBlick.ViewModels
             // WICHTIG: Nur aktualisieren, wenn wir auch wirklich ein gültiges Frame erhalten haben!
             if (frame != null && !frame.Empty())
             {
-                _cameraDisplayService.UpdateFrame(frame);
+                _frameDisplayService.UpdateFrame(frame);
             }
         }
 
@@ -118,8 +140,8 @@ namespace BalkenBlick.ViewModels
             // damit die Ansicht in der Vergangenheit stehen bleibt und nicht zum Live-Bild springt.
             IsFollowTail = false;
 
-            // Ansonsten hat der User den Slider manuell bewegt -> Lade von der MKV/RAM
-            ScrubToPosition(value);
+            // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service                                Lade von der MKV/RAM /
+            //ScrubToPosition(value);
         }
 
         /// <summary>

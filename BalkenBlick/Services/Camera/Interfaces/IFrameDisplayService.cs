@@ -1,11 +1,13 @@
 ﻿using Avalonia.Media.Imaging;
+using BalkenBlick.Models;
 using OpenCvSharp;
 using System.ComponentModel;
 
 namespace BalkenBlick.Services.Camera.Interfaces
 {
-    public interface ICameraDisplayService : INotifyPropertyChanged
+    public interface IFrameDisplayService : INotifyPropertyChanged
     {
+        //FrameModel CurrentUFrame { get; }
         Bitmap? CurrentUiFrame { get; }
         void UpdateUiFrame(Bitmap? newFrame);
         void UpdateFrame(Mat? frame);

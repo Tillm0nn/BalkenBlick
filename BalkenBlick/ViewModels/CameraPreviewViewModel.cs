@@ -13,11 +13,11 @@ namespace BalkenBlick.ViewModels;
 
 public partial class CameraPreviewViewModel : ObservableObject, IDisposable
 {
-    private readonly ICameraDisplayService _cameraDisplayService;
+    private readonly IFrameDisplayService _cameraDisplayService;
     private VideoCapture? _capture;
     private CancellationTokenSource? _cts;
 
-    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps, ICameraDisplayService cameraDisplayService)
+    public CameraPreviewViewModel(int cameraIndex, int width, int height, int fps, IFrameDisplayService cameraDisplayService)
     {
         _cameraDisplayService = cameraDisplayService;
         _cts = new CancellationTokenSource();

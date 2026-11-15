@@ -6,7 +6,7 @@ using BalkenBlick.Services.Camera.Interfaces;
 
 namespace BalkenBlick.Services
 {
-    public partial class CameraDisplayService : ObservableObject, ICameraDisplayService
+    public partial class FrameDisplayService : ObservableObject, IFrameDisplayService
     {
         [ObservableProperty]
         private Bitmap? _currentUiFrame;

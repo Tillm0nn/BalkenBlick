@@ -41,7 +41,7 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     // Kamera & Display Services 
     //======================================================
-    public ICameraDisplayService CameraDisplayService { get; }
+    public IFrameDisplayService CameraDisplayService { get; }
 
     [ObservableProperty]
     private int? _activeCameraIndex;
@@ -59,7 +59,7 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     public MainViewModel(
         EventSettingsViewModel eventSettingsVm,
-        ICameraDisplayService cameraDisplayService,
+        IFrameDisplayService cameraDisplayService,
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory,
