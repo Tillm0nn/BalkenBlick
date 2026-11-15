@@ -11,5 +11,6 @@ namespace BalkenBlick.Services.Camera.Interfaces
         Bitmap? CurrentUiFrame { get; }
         void UpdateUiFrame(Bitmap? newFrame);
         void UpdateFrame(Mat? frame);
+        Mat? GetFrameForIndex(int value);
     }
 }

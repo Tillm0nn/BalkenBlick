@@ -186,11 +186,13 @@
                         <Slider Minimum="0"
                             Maximum="{Binding CameraRecordingVm.TimelineMaximum}"
                             Value="{Binding CameraRecordingVm.CurrentTimelinePosition}"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
                             VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
-                    <Image Source="{Binding CameraDisplayService.CurrentUiFrame}"
+                    <Image Source="{Binding CameraRecordingVm.UiBitmap}"
                            Stretch="Uniform"
                            PointerWheelChanged="OnImagePointerWheelChanged"/>
                     

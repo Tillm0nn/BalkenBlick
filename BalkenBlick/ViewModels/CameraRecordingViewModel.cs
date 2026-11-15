@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using BalkenBlick.Services;
 using Avalonia.Media.Imaging;
+using System.ComponentModel.DataAnnotations;
 
 namespace BalkenBlick.ViewModels
 {
@@ -56,6 +57,10 @@ namespace BalkenBlick.ViewModels
             _pipelineService.MotionDetected += OnMotionDetected;
         }
 
+        /// <summary>
+        /// Zeigt frame in Der UI an.
+        /// </summary>
+        /// <param name="frame"></param>
         public void DisplayFrame(Mat? frame)
         {
             if (frame == null || frame.Empty())
@@ -84,7 +89,7 @@ namespace BalkenBlick.ViewModels
             if (IsFollowTail)
             {
                 // Nur wenn Follow Tail an ist: UI mit dem neuesten Bewegungs-Frame versorgen
-                _frameDisplayService.UpdateFrame(e.Frame);
+                DisplayFrame(e.Frame);
 
                 // Slider automatisch auf das neueste Event schieben
                 _isProgrammaticChange = true;
@@ -104,32 +109,6 @@ namespace BalkenBlick.ViewModels
             CurrentTimelinePosition = newPosition;
         }
 
-        [RelayCommand]
-        public void ScrubToPosition(double sliderValue)
-        {
-            int mkvIndex = (int)sliderValue;
-            var sortedFrames = _pipelineService.GetSortedGlobalFrameNumbers();
-
-            if (mkvIndex < 0 || mkvIndex >= sortedFrames.Count) return;
-
-            long targetGlobalFrame = sortedFrames[mkvIndex];
-            string mkvPath = Path.Combine(_eventService.CurrentEvent?.EventPath ?? string.Empty, "frames.mkv");
-
-            using var frame = _playbackService.GetFrame(
-                targetGlobalFrame,
-                mkvPath,
-                _pipelineService.FrameIndexMap,
-                _pipelineService.FrameProvider.GetBufferedItems()
-            );
-
-            // WICHTIG: Nur aktualisieren, wenn wir auch wirklich ein gültiges Frame erhalten haben!
-            if (frame != null && !frame.Empty())
-            {
-                _frameDisplayService.UpdateFrame(frame);
-            }
-        }
-
-
         // Wird vom Community Toolkit MVVM automatisch aufgerufen, wenn sich der Slider-Wert ändert!
         partial void OnCurrentTimelinePositionChanged(double value)
         {
@@ -141,7 +120,10 @@ namespace BalkenBlick.ViewModels
             IsFollowTail = false;
 
             // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service                                Lade von der MKV/RAM /
-            //ScrubToPosition(value);
+
+            Mat? frame = _frameDisplayService.GetFrameForIndex((int)value);
+            
+            if (frame != null && !frame.Empty()) DisplayFrame(frame);
         }
 
         /// <summary>

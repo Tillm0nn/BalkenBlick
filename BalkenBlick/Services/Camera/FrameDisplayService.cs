@@ -8,6 +8,12 @@ namespace BalkenBlick.Services
 {
     public partial class FrameDisplayService : ObservableObject, IFrameDisplayService
     {
+        private readonly ICameraPipelineService _pipelineService;
+        private readonly IMkvPlaybackService _playbackService;
+        private readonly IEventService _eventService;
+
+
+        /*
         [ObservableProperty]
         private Bitmap? _currentUiFrame;
 
@@ -30,6 +36,26 @@ namespace BalkenBlick.Services
             var bitmap = new Bitmap(memStream);
 
             UpdateUiFrame(bitmap);
+        }*/
+
+        public Mat? GetFrameForIndex(int value)
+        {
+            int mkvIndex = value;
+            var sortedFrames = _pipelineService.GetSortedGlobalFrameNumbers();
+
+            if (mkvIndex < 0 || mkvIndex >= sortedFrames.Count) return null;
+
+            long targetGlobalFrame = sortedFrames[mkvIndex];
+            string mkvPath = Path.Combine(_eventService.CurrentEvent?.EventPath ?? string.Empty, "frames.mkv");
+
+            using var frame = _playbackService.GetFrame(
+                targetGlobalFrame,
+                mkvPath,
+                _pipelineService.FrameIndexMap,
+                _pipelineService.FrameProvider.GetBufferedItems()
+            );
+
+            return frame;
         }
     }
 }
