@@ -72,7 +72,7 @@
                                       />
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="Recording"
-                                      IsChecked="{Binding CameraRecordingVm.IsRecording}"
+                                      IsChecked="{Binding CameraVm.IsRecording}"
                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       />
                         <ToggleButton x:Name="FollowTailToggleButton"

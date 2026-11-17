@@ -72,7 +72,7 @@ public partial class CameraPreviewViewModel : ObservableObject, IDisposable
                         var bitmap = new Bitmap(stream);
 
                         // Hier wird das Bild an den Service übergeben!
-                        _cameraDisplayService.UpdateUiFrame(bitmap);
+                        // _cameraDisplayService.UpdateUiFrame(bitmap);
 
                     }
                 }
@@ -89,6 +89,6 @@ public partial class CameraPreviewViewModel : ObservableObject, IDisposable
     {
         _cts?.Cancel();
         _cts?.Dispose();
-        _cameraDisplayService.UpdateUiFrame(null); // Dispose the current frame in the service
+        //_cameraDisplayService.UpdateUiFrame(null); // Dispose the current frame in the service
     }
 }

@@ -18,6 +18,10 @@ namespace BalkenBlick.ViewModels
 {
     public partial class CameraRecordingViewModel : ObservableObject, IDisposable
     {
+        private readonly IFramePipelineSerivce _framePipelineSerivce;
+
+
+
         private readonly ICameraPipelineService _pipelineService;
         private readonly IMkvPlaybackService _playbackService;
         private readonly IFrameDisplayService _frameDisplayService;
@@ -44,11 +48,17 @@ namespace BalkenBlick.ViewModels
         // -----------------------------------
 
         public CameraRecordingViewModel(
+            IFramePipelineSerivce framePipelineSerivce,
+
+
             ICameraPipelineService pipelineService,
             IMkvPlaybackService playbackService,
             IFrameDisplayService cameraDisplayService,
             IEventService eventService)
         {
+            _framePipelineSerivce = framePipelineSerivce;
+
+
             _pipelineService = pipelineService;
             _playbackService = playbackService;
             _frameDisplayService = cameraDisplayService;
@@ -131,22 +141,13 @@ namespace BalkenBlick.ViewModels
         /// </summary>
         partial void OnIsRecordingChanged(bool value)
         {
-            // Dem Pipeline-Service direkt mitteilen, ob aufgenommen werden soll
-            _pipelineService.SetRecordingEnabled(value);
-
             if (value)
             {
-                // Falls die Pipeline beim Event-Start noch gar nicht lief, einmalig starten
-                if (!_pipelineService.IsRunning)
-                {
-                    _pipelineService.Start();
-                    IsFollowTail = true;
-                }
+                _framePipelineSerivce.StartAsync();
             }
             else
             {
-                // Pipeline läuft im Hintergrund weiter (Liefert Live-Bilder/Vorschau), 
-                // schreibt aber keine Frames mehr in die MKV.
+                // Aufnahme stoppen 
             }
         }
 

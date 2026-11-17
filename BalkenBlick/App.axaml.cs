@@ -34,7 +34,10 @@ public partial class App : Application
         collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
         collection.AddTransient<IDialogService, DialogService>();
+
+        collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
+        collection.AddSingleton<IFrameCaptureService, FrameCaptureService>();
 
         collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();
         collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();
@@ -46,8 +49,11 @@ public partial class App : Application
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteManagementViewModel>();
+
         collection.AddTransient<CameraPreviewViewModel>();
         collection.AddTransient<CameraRecordingViewModel>();
+
+        collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();
         collection.AddTransient<NewEventInputViewModel>();

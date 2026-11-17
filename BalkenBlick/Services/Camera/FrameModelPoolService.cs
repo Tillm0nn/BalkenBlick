@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text;
 using BalkenBlick.Models;
 using System.Collections.Concurrent;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -15,7 +16,7 @@ namespace BalkenBlick.Services.Camera
         /// Initialisiert den Frame-Modell-Pool mit einer bestimmten Größe.
         /// </summary>
         /// <param name="poolSize">Die Größe des Pools.</param>
-        public void InitializePool(int poolSize)
+        public async Task InitializePoolAsync(int poolSize)
         {
             for (int i = 0; i < poolSize; i++)
             {

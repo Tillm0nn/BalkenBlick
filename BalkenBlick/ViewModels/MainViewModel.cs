@@ -28,6 +28,8 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     [ObservableProperty]
     private AthleteManagementViewModel _athleteVm;
+    [ObservableProperty]
+    private CameraViewModel _cameraVm;
     //======================================================
     // Event / Event Settings ViewModel zum Binden an die UI über EventSettingsVm
     //======================================================
@@ -63,6 +65,7 @@ public partial class MainViewModel : ViewModelBase
         IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
         Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory,
+        CameraViewModel cameraViewModel,
         AthleteManagementViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
         ILogService logService)
@@ -72,6 +75,8 @@ public partial class MainViewModel : ViewModelBase
         CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
         _pipelineFactory = pipelineFactory;
+
+        _cameraVm = cameraViewModel;
         _athleteVm = athleteManagementViewModel;
         _appSettingsService = appSettingsService;
         _logService = logService;
@@ -87,14 +92,14 @@ public partial class MainViewModel : ViewModelBase
             CameraRecordingVm?.Dispose();
 
             var pipelineService = _pipelineFactory(value);
-
+            /*
             // Alle benötigten Services sauber übergeben:
             CameraRecordingVm = new CameraRecordingViewModel(
                 pipelineService,
                 _playbackService,
                 CameraDisplayService,
                 _eventService
-            );
+            );*/
 
             OnPropertyChanged(nameof(CameraRecordingVm));
         }
@@ -106,7 +111,6 @@ public partial class MainViewModel : ViewModelBase
         if (_eventService.HasEventContext)
         {
             _logService.LogAsync($"Current Event changed to: {_eventService.CurrentEvent?.EventName}");
-            
 
         }
         else
@@ -206,7 +210,7 @@ public partial class MainViewModel : ViewModelBase
             CameraPreviewVm = null;
 
             // WICHTIG: Dem Service Bescheid geben, damit das UI-Bild auf schwarz/leer springt
-            CameraDisplayService.UpdateUiFrame(null);
+            // CameraDisplayService.UpdateUiFrame(null);
         }
     }
 }

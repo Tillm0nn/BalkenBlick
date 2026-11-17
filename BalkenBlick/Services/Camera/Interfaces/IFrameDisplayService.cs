@@ -8,9 +8,6 @@ namespace BalkenBlick.Services.Camera.Interfaces
     public interface IFrameDisplayService : INotifyPropertyChanged
     {
         //FrameModel CurrentUFrame { get; }
-        Bitmap? CurrentUiFrame { get; }
-        void UpdateUiFrame(Bitmap? newFrame);
-        void UpdateFrame(Mat? frame);
         Mat? GetFrameForIndex(int value);
     }
 }
