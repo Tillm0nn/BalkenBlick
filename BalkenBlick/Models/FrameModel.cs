@@ -12,7 +12,7 @@ namespace BalkenBlick.Models
         public int? FrameNumber { get; set; } = null; 
         public DateTime? Timestamp { get; set; } = null;
 
-        private int refCount = 0;
+        public int refCount = 0;
 
         /// <summary>
         /// Erhöt den Referenzzähler threadsicher um 1.
@@ -39,6 +39,7 @@ namespace BalkenBlick.Models
             Frame.SetTo(0);
             FrameNumber = null;
             Timestamp = null;
+            refCount = 0;
         }
 
         public void Dispose()

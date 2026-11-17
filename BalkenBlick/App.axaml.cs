@@ -34,6 +34,8 @@ public partial class App : Application
         collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
         collection.AddTransient<IDialogService, DialogService>();
+        collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
+
         collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();
         collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();
         collection.AddTransient<Func<CameraDeviceInfo, ICameraPipelineService>>(provider => cameraDetails =>
