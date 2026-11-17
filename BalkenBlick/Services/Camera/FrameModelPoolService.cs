@@ -1,0 +1,51 @@
+﻿using BalkenBlick.Services.Camera.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Text;
+using BalkenBlick.Models;
+using System.Collections.Concurrent;
+
+namespace BalkenBlick.Services.Camera
+{
+    public class FrameModelPoolService : IFrameModelPoolService
+    {
+        private readonly ConcurrentBag<FrameModel> frameModelPool = new();
+
+        /// <summary>
+        /// Initialisiert den Frame-Modell-Pool mit einer bestimmten Größe.
+        /// </summary>
+        /// <param name="poolSize">Die Größe des Pools.</param>
+        public void InitializePool(int poolSize)
+        {
+            for (int i = 0; i < poolSize; i++)
+            {
+                var model = new FrameModel();
+                frameModelPool.Add(model);
+            }
+        }
+
+        /// <summary>
+        /// Entnimmt ein FrameModel aus dem Pool. Wenn der Pool leer ist, wird ein neues FrameModel erstellt. 
+        /// </summary>
+        /// <returns>Das entnommene FrameModel.</returns>
+        public FrameModel RentFrameModel()
+        {
+            if (!frameModelPool.TryTake(out var model))
+            {
+                model = new FrameModel();
+            }
+            model.AddRef();
+            return model;
+        }
+
+        /// <summary>
+        /// Verringert den Referenzzähler des FrameModels und gibt es zurück in den Pool, wenn niemand mehr darauf verweist. 
+        /// </summary>
+        /// <param name="model">Das FrameModel, das zurückgegeben werden soll.</param>
+        public void ReturnFrameModel(FrameModel model)
+        {
+            model.Release();
+            frameModelPool.Add(model);
+        }
+    }
+}
