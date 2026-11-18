@@ -10,7 +10,8 @@ namespace BalkenBlick.Models
     {
         public byte[]? Bytes { get; set; } = null;
         public Mat Mat { get; set; } = new();
-        public int? Number { get; set; } = null; 
+        public int? Number { get; set; } = null;
+        public int? CaptureNumber { get; set; } = null; // PreMotionDetection. Many CaptureNumbers may not exist 
         public DateTime? Timestamp { get; set; } = null;
 
         public int refCount = 0;

@@ -28,6 +28,7 @@ namespace BalkenBlick.Services.Camera
         private CancellationTokenSource? _cts;
         private VideoCapture? _capture; 
         private CameraDeviceModel _cameraDeviceModel; // Später über Konstruktor oder Service injection initialisieren
+        private int CaptureNumber = 0;
         public FrameCaptureService(IFrameModelPoolService frameModelPoolService, [FromKeyedServices("CaptureToMotion")]ChannelWriter<FrameModel> frameChannelWriter)
         {
             _frameModelPoolService = frameModelPoolService;
@@ -73,6 +74,8 @@ namespace BalkenBlick.Services.Camera
                     _frameModelPoolService.ReturnFrameModel(frameModel);
                     continue;
                 }
+                CaptureNumber++;
+                frameModel.CaptureNumber = CaptureNumber;
                 await _frameChannelWriter.WriteAsync(frameModel); // FrameModel wird mit refCount 1 übergeben
             }
         }

@@ -25,6 +25,7 @@ namespace BalkenBlick.Services.Camera
 
         private CancellationTokenSource? _cts;
         private readonly ChannelReader<FrameModel> _frameChannelReader;
+        private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
         //Konfigurationsvariablen
         private const int PreRollFrameCount = 5; // Anzahl der Frames, die vor der Bewegungserkennung gespeichert werden sollen
@@ -36,9 +37,11 @@ namespace BalkenBlick.Services.Camera
 
         public FrameMotionDetectionService(
             [FromKeyedServices("CaptureToMotion")] ChannelReader<FrameModel> frameChannelReader,
+            [FromKeyedServices("MotionToIndexing")] ChannelWriter<FrameModel> framChannelWriter,
             IFrameModelPoolService frameModelPoolService)
         {
             _frameChannelReader = frameChannelReader;
+            _frameChannelWriter = framChannelWriter;
             _frameModelPoolService = frameModelPoolService;
         }
 
@@ -69,19 +72,17 @@ namespace BalkenBlick.Services.Camera
                                 while (_preRollFrameModelQueue.Count > 0)
                                 {
                                     var preFrame = _preRollFrameModelQueue.Dequeue();
-                                    // HIER IN DEN OUTPUT Channel schreiben. TODO
-                                    //await _
+                                    await _frameChannelWriter.WriteAsync(preFrame);
                                 }
                             }
                          
                             _postRollCounter = PostRollFrameCount; // Wenn Bewegung erkannt wird der Counter zurückgesetzt.
 
-                            // frame  (Also das aktuelle Frame in dem Motion Detected wurde in den Output Channel schreiben
-                            // HIER IN DEN OUTPUT Channel schreiben. TODO
+                            await _frameChannelWriter.WriteAsync(frame); //Hier wird das aktuelle Frame, nach den preRollFrames in den Channel geschrieben.
                         }
                         else if (_postRollCounter > 0) // Keine Bewegung erkannt, wir sind aber in Post Roll Frames!
                         {
-                            //TODO Hier frame in OUTPUT Channel schreiben TODO
+                            await _frameChannelWriter.WriteAsync(frame); //Hier wird das aktuelle frame als PostRollFrame ohne Beweung in den Output Channel geschrieben.
                             _postRollCounter--;
                         }
                         else // Keine Beweung erkannt und nicht in PostRollFrames
