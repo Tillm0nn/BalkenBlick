@@ -17,7 +17,7 @@ namespace BalkenBlick.Services.Camera
 
         public async Task StartAsync()
         {
-            await _frameModelPoolService.InitializePoolAsync(100); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
+            await _frameModelPoolService.InitializePoolAsync(1000); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
 
         }
 
