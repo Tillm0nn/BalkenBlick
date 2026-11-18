@@ -1,26 +1,37 @@
 ﻿using BalkenBlick.Camera.Interfaces;
 using BalkenBlick.Models;
 using BalkenBlick.Services.Camera.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
 {
+    public interface IFrameCaptureService
+    {
+        Task StartAsync();
+        Task StopAsync();
+    }
+
     public class FrameCaptureService : IFrameCaptureService
     {
         private readonly IFrameModelPoolService _frameModelPoolService;
+        private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
         private CancellationTokenSource? _cts;
         private VideoCapture? _capture; 
         private CameraDeviceModel _cameraDeviceModel; // Später über Konstruktor oder Service injection initialisieren
-        public FrameCaptureService(IFrameModelPoolService frameModelPoolService)
+        public FrameCaptureService(IFrameModelPoolService frameModelPoolService, [FromKeyedServices("CaptureToMotion")]ChannelWriter<FrameModel> frameChannelWriter)
         {
             _frameModelPoolService = frameModelPoolService;
+            _frameChannelWriter = frameChannelWriter;
 
             _cameraDeviceModel = new CameraDeviceModel
             {
@@ -56,13 +67,13 @@ namespace BalkenBlick.Services.Camera
             while (!token.IsCancellationRequested)
             {
                 FrameModel frameModel = _frameModelPoolService.RentFrameModel();
-                _capture.Read(frameModel.Frame);
-                if (frameModel.Frame.Empty())
+                _capture.Read(frameModel.Mat);
+                if (frameModel.Mat.Empty())
                 {
                     _frameModelPoolService.ReturnFrameModel(frameModel);
                     continue;
                 }
-                // Hier System Channel zu PreMotionBuffer integrieren. Dieser Muss den RefCount senken!
+                await _frameChannelWriter.WriteAsync(frameModel); // FrameModel wird mit refCount 1 übergeben
             }
         }
     }

@@ -8,8 +8,9 @@ namespace BalkenBlick.Models
 {
     public partial class FrameModel
     {
-        public Mat Frame { get; set; } = new();
-        public int? FrameNumber { get; set; } = null; 
+        public byte[]? Bytes { get; set; } = null;
+        public Mat Mat { get; set; } = new();
+        public int? Number { get; set; } = null; 
         public DateTime? Timestamp { get; set; } = null;
 
         public int refCount = 0;
@@ -36,15 +37,15 @@ namespace BalkenBlick.Models
 
         public void Reset()
         {
-            Frame.SetTo(0);
-            FrameNumber = null;
+            Mat.SetTo(0);
+            Number = null;
             Timestamp = null;
             refCount = 0;
         }
 
         public void Dispose()
         {
-            Frame.Dispose();
+            Mat.Dispose();
         }
     }
 }

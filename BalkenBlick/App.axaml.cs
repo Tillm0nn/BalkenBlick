@@ -11,6 +11,8 @@ using BalkenBlick.ViewModels;
 using BalkenBlick.Views;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using OpenCvSharp;
+using System.Threading.Channels;
 
 namespace BalkenBlick;
 
@@ -38,6 +40,20 @@ public partial class App : Application
         collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
         collection.AddSingleton<IFrameCaptureService, FrameCaptureService>();
+        //Channel von FrameCaptureService zu FrameMotionDetectionService
+        collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToMotion", (sp, key) =>
+            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleWriter = true,
+                SingleReader = true
+            }));
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("CaptureToMotion", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("CaptureToMotion", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Reader);
+        collection.AddSingleton<IFrameMotionDetectionService, FrameMotionDetectionService>();
+
 
         collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();
         collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();

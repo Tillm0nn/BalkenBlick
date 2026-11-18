@@ -10,15 +10,22 @@ namespace BalkenBlick.Services.Camera
     public class FramePipelineService : IFramePipelineSerivce
     {
         private readonly IFrameModelPoolService _frameModelPoolService;
-        public FramePipelineService(IFrameModelPoolService frameModelPoolService)
+        private readonly IFrameCaptureService _frameCaptureService;
+        private readonly IFrameMotionDetectionService _frameMotionDetectionService;
+
+        public FramePipelineService(
+            IFrameModelPoolService frameModelPoolService,
+            IFrameCaptureService frameCaptureService)
         {
             _frameModelPoolService = frameModelPoolService;
+            _frameCaptureService = frameCaptureService;
         }
 
         public async Task StartAsync()
         {
             await _frameModelPoolService.InitializePoolAsync(1000); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
-
+            await _frameCaptureService.StartAsync();
+            await _frameMotionDetectionService.StartAsync();
         }
 
         public async Task RunFramePipelineAsync()
