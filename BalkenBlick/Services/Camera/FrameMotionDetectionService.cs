@@ -74,6 +74,7 @@ namespace BalkenBlick.Services.Camera
             _loopTask =  Task.Run(() => DetectionLoopAsync(_cts.Token), _cts.Token);
             return Task.CompletedTask;
         }
+        
         public async Task StopAsync()
         {
             if (_cts == null) return;

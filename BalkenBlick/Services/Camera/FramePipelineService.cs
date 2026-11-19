@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore.Query.Internal;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -12,20 +13,27 @@ namespace BalkenBlick.Services.Camera
         private readonly IFrameModelPoolService _frameModelPoolService;
         private readonly IFrameCaptureService _frameCaptureService;
         private readonly IFrameMotionDetectionService _frameMotionDetectionService;
+        private readonly IFrameIndexingService _frameIndexingService;
 
         public FramePipelineService(
             IFrameModelPoolService frameModelPoolService,
-            IFrameCaptureService frameCaptureService)
+            IFrameCaptureService frameCaptureService,
+            IFrameMotionDetectionService frameMotionDetectionService,
+            IFrameIndexingService frameIndexingService)
         {
             _frameModelPoolService = frameModelPoolService;
             _frameCaptureService = frameCaptureService;
+            _frameMotionDetectionService = frameMotionDetectionService;
+            _frameIndexingService = frameIndexingService;
         }
 
         public async Task StartAsync()
         {
+            Debug.WriteLine("Starting FramePipelineService!");
             await _frameModelPoolService.InitializePoolAsync(1000); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
             await _frameCaptureService.StartAsync();
             await _frameMotionDetectionService.StartAsync();
+            await _frameIndexingService.StartAsync();
         }
 
         public async Task RunFramePipelineAsync()

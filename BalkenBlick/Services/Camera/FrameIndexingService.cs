@@ -17,20 +17,61 @@ namespace BalkenBlick.Services.Camera
     public class FrameIndexingService : IFrameIndexingService
     {
         private CancellationTokenSource? _cts;
+        private Task? _loop;
+        private bool _disposed;
         private readonly ChannelReader<FrameModel> _frameChannelReader;
+        private readonly ChannelWriter<FrameModel> _ramBufferFrameChannelWriter;
+        private readonly ChannelWriter<FrameModel> _persistanceFrameChannelWriter;
         private int FrameNumber = 0; // TODO vom Einlesen der DB setzen
-        public FrameIndexingService([FromKeyedServices("MotionToIndexing")] ChannelReader<FrameModel> frameChannelReader)
+        public FrameIndexingService(
+            [FromKeyedServices("MotionToIndexing")] ChannelReader<FrameModel> frameChannelReader,
+            [FromKeyedServices("IndexingToRamBuffer")] ChannelWriter<FrameModel> ramBufferFrameChannelWriter,
+            [FromKeyedServices("IndexingToPersistance")] ChannelWriter<FrameModel> persistanceFrameChannelWriter)
         {
             _frameChannelReader = frameChannelReader;
+            _ramBufferFrameChannelWriter = ramBufferFrameChannelWriter;
+            _persistanceFrameChannelWriter = persistanceFrameChannelWriter;
         }
 
-        public async Task StartAsync()
+        public Task StartAsync()
         {
+            if (_disposed) throw new ObjectDisposedException(nameof(FrameIndexingService));
+            if (_cts != null) return Task.CompletedTask;
             _cts = new CancellationTokenSource();
-            await Task.Run(() => IndexingLoopAsync(_cts.Token));
+            _loop = Task.Run(() => IndexingLoopAsync(_cts.Token), _cts.Token);
+            return Task.CompletedTask;
         }
         public async Task StopAsync()
         {
+            if (_cts == null) return;
+
+            var cts = _cts;
+            var loop = _loop;
+
+            _cts = null;
+            _loop = null;
+
+            cts.Cancel();
+
+            if (loop != null)
+            {
+                try
+                {
+                    await loop;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Reguläres Beenden bei Abbruch
+                }
+            }
+
+            cts.Dispose();
+        }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;
@@ -49,8 +90,8 @@ namespace BalkenBlick.Services.Camera
                         frame.Number = FrameNumber;
 
                         frame.AddRef();
-                        //Channel zu Memory Buffer
-                        // Channel zu Persistance Writer
+                        await _ramBufferFrameChannelWriter.WriteAsync(frame, cancellationToken);
+                        await _persistanceFrameChannelWriter.WriteAsync(frame, cancellationToken);
                     }
                 }
             }

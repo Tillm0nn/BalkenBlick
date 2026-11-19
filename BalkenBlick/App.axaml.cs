@@ -66,6 +66,32 @@ public partial class App : Application
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("MotionToIndexing", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("MotionToIndexing").Reader);
         collection.AddSingleton<IFrameIndexingService, FrameIndexingService>();
+        //Channel von FrameIndexingService zu FrameRamBuffer
+        collection.AddKeyedSingleton<Channel<FrameModel>>("IndexingToRamBuffer", (sp, key) =>
+            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleWriter = true,
+                SingleReader = true
+            }));
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("IndexingToRamBuffer", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToRamBuffer").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToRamBuffer", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToRamBuffer").Reader);
+        //Channel von FrameIndexingService zu FramePersistanceSerivce
+        collection.AddKeyedSingleton<Channel<FrameModel>>("IndexingToPersistance", (sp, key) =>
+            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleWriter = true,
+                SingleReader = true
+            }));
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("IndexingToPersistance", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToPersistance").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToPersistance", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToPersistance").Reader);
+        collection.AddSingleton<IFramePersistenceService, FramePersistenceService>();
+
 
 
         collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();
