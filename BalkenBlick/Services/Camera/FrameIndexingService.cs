@@ -96,9 +96,9 @@ namespace BalkenBlick.Services.Camera
 
 
                         frame.AddRef();
-                        frame.AddRef();
+                        //frame.AddRef();
                         await _displayServiceFrameChannelWriter.WriteAsync(frame, cancellationToken);
-                        await _ramBufferFrameChannelWriter.WriteAsync(frame, cancellationToken);
+                        //await _ramBufferFrameChannelWriter.WriteAsync(frame, cancellationToken); TODO
                         await _persistanceFrameChannelWriter.WriteAsync(frame, cancellationToken);
                     }
                 }

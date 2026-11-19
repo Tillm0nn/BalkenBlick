@@ -160,26 +160,39 @@ public class DisplayService : IDisplayService
 
     public async Task<WriteableBitmap?> GetFrameForIndexAsync(int frameNumber, CancellationToken cancellationToken)
     {
-        // 1. Asynchrones Laden der Bytes (blockiert den UI-Thread nicht)
-        byte[]? bytes = await _framePersistenceService.ReadFrameJpegAsync(frameNumber, cancellationToken);
-
-        if (bytes is null || bytes.Length == 0)
-            return null;
-
-        // 2. CPU-intensives JPEG-Dekodieren in einen Hintergrund-Thread auslagern
-        return await Task.Run(() =>
+        try
         {
-            // Prüft vor dem Start, ob bereits abgebrochen wurde
-            cancellationToken.ThrowIfCancellationRequested();
+            // 1. Asynchrones Laden der Bytes (blockiert den UI-Thread nicht)
+            byte[]? bytes = await _framePersistenceService.ReadFrameJpegAsync(frameNumber, cancellationToken);
 
-            using var stream = new MemoryStream(bytes);
-            var bitmap = WriteableBitmap.Decode(stream);
+            if (bytes is null || bytes.Length == 0)
+                return null;
 
-            // Prüft nach dem Dekodieren, bevor das Ergebnis zurückgegeben wird
-            cancellationToken.ThrowIfCancellationRequested();
+            // 2. CPU-intensives JPEG-Dekodieren in einen Hintergrund-Thread auslagern
+            return await Task.Run(() =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    return null;
 
-            return bitmap;
-        }, cancellationToken);
+                using var stream = new MemoryStream(bytes);
+                var bitmap = WriteableBitmap.Decode(stream);
+
+                // Decode selbst ist nicht abbrechbar. Bei Abbruch währenddessen
+                // das bereits erzeugte Bitmap freigeben, statt es zu verlieren.
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    bitmap.Dispose();
+                    return null;
+                }
+
+                return bitmap;
+            });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Das Laden wird z. B. beim schnellen Verschieben des Sliders ersetzt.
+            return null;
+        }
     }
 }
 
