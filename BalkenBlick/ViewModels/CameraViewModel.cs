@@ -7,6 +7,8 @@ using OpenCvSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
 {
@@ -17,6 +19,7 @@ namespace BalkenBlick.ViewModels
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
+        private CancellationTokenSource? _loadFrameCts;
 
         [ObservableProperty]
         private WriteableBitmap? _UiBitmap;
@@ -83,10 +86,35 @@ namespace BalkenBlick.ViewModels
             // damit die Ansicht in der Vergangenheit stehen bleibt und nicht zum Live-Bild springt.
             IsFollowTail = false;
 
-            // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service
-            UiBitmap?.Dispose();
-            UiBitmap = _displayService.GetFrameForIndex((int)value);
+            // Laufenden Ladevorgang vom vorherigen Slider-Schritt sofort abbrechen
+            _loadFrameCts?.Cancel();
+            _loadFrameCts?.Dispose();
+            _loadFrameCts = new CancellationTokenSource();
 
+            // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service
+            _ = LoadFrameAsync((int)value, _loadFrameCts.Token);
+        }
+        private async Task LoadFrameAsync(int frameIndex, CancellationToken token)
+        {
+            try
+            {
+                var newBitmap = await _displayService.GetFrameForIndexAsync(frameIndex, token);
+
+                if (token.IsCancellationRequested)
+                {
+                    newBitmap?.Dispose();
+                    return;
+                }
+
+                // Erst das neue Bild zuweisen, DANN das alte freigeben
+                var oldBitmap = UiBitmap;
+                UiBitmap = newBitmap;
+                oldBitmap?.Dispose();
+            }
+            catch (OperationCanceledException)
+            {
+                // Gewolltes Abbrechen beim schnellen Ziehen des Sliders -> ignorieren
+            }
         }
     }
 }

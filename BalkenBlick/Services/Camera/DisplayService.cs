@@ -30,7 +30,7 @@ public interface IDisplayService : IDisposable
 
     Task StartAsync();
     Task StopAsync();
-    Task<WriteableBitmap?> GetFrameForIndexAsync(int FrameNumber);
+    Task<WriteableBitmap?> GetFrameForIndexAsync(int FrameNumber, CancellationToken cancellationToken);
 }
 
 public class DisplayService : IDisplayService
@@ -156,10 +156,10 @@ public class DisplayService : IDisplayService
         return wb;
     }
 
-    public async Task<WriteableBitmap?> GetFrameForIndexAsync(int frameNumber)
+    public async Task<WriteableBitmap?> GetFrameForIndexAsync(int frameNumber, CancellationToken cancellationToken)
     {
         // 1. Asynchrones Laden der Bytes (blockiert den UI-Thread nicht)
-        byte[]? bytes = await _framePersistenceService.ReadFrameJpegAsync(frameNumber);
+        byte[]? bytes = await _framePersistenceService.ReadFrameJpegAsync(frameNumber, cancellationToken);
 
         if (bytes is null || bytes.Length == 0)
             return null;
@@ -167,9 +167,17 @@ public class DisplayService : IDisplayService
         // 2. CPU-intensives JPEG-Dekodieren in einen Hintergrund-Thread auslagern
         return await Task.Run(() =>
         {
+            // Prüft vor dem Start, ob bereits abgebrochen wurde
+            cancellationToken.ThrowIfCancellationRequested();
+
             using var stream = new MemoryStream(bytes);
-            return WriteableBitmap.Decode(stream);
-        });
+            var bitmap = WriteableBitmap.Decode(stream);
+
+            // Prüft nach dem Dekodieren, bevor das Ergebnis zurückgegeben wird
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return bitmap;
+        }, cancellationToken);
     }
 }
 

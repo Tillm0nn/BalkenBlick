@@ -30,7 +30,7 @@ namespace BalkenBlick.Services.Camera
             [FromKeyedServices("MotionToIndexing")] ChannelReader<FrameModel> frameChannelReader,
             [FromKeyedServices("IndexingToRamBuffer")] ChannelWriter<FrameModel> ramBufferFrameChannelWriter,
             [FromKeyedServices("IndexingToPersistance")] ChannelWriter<FrameModel> persistanceFrameChannelWriter,
-            [FromKeyedServices("IndexingToDisplayService")] ChannelWriter<FrameModel> displayServiceFrameChannelWriter)
+            [FromKeyedServices("IndexingToDisplay")] ChannelWriter<FrameModel> displayServiceFrameChannelWriter)
         {
             _frameChannelReader = frameChannelReader;
             _ramBufferFrameChannelWriter = ramBufferFrameChannelWriter;

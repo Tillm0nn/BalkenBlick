@@ -93,7 +93,7 @@ public partial class App : Application
         //Channel von FrameIndexingService zu DisplayService
         collection.AddKeyedSingleton<Channel<FrameModel>>("IndexingToDisplay", (sp, key) =>
             {
-                var poolService = sp.GetRequiredService<FrameModelPoolService>();
+                var poolService = sp.GetRequiredService<IFrameModelPoolService>();
 
                 return Channel.CreateBounded<FrameModel>(
                 new BoundedChannelOptions(1)
@@ -112,7 +112,7 @@ public partial class App : Application
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToDisplay", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Reader);
         collection.AddSingleton<IFramePersistenceService, FramePersistenceService>();
-
+        collection.AddSingleton<IDisplayService, DisplayService>();
 
 
         collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();

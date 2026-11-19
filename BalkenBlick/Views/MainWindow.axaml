@@ -77,7 +77,7 @@
                                       />
                         <ToggleButton x:Name="FollowTailToggleButton"
                                       Content="Follow Tail"
-                                      IsChecked="{Binding CameraRecordingVm.IsFollowTail}"
+                                      IsChecked="{Binding CameraVm.IsFollowTail}"
                                       IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                       />
                         <NumericUpDown x:Name="BibSelectionBox"
@@ -181,18 +181,18 @@
                     <Grid DockPanel.Dock="Bottom" 
                           Background="#E0E0E0" 
                           Height="40" 
-                          IsVisible="{Binding CameraRecordingVm, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          IsVisible="{Binding CameraVm, Converter={x:Static ObjectConverters.IsNotNull}}">
 
                         <Slider Minimum="0"
-                            Maximum="{Binding CameraRecordingVm.TimelineMaximum}"
-                            Value="{Binding CameraRecordingVm.CurrentTimelinePosition}"
+                            Maximum="{Binding CameraVm.TimelineMaximum}"
+                            Value="{Binding CameraVm.CurrentTimelinePosition}"
                             TickFrequency="1"
                             IsSnapToTickEnabled="True"
                             VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
-                    <Image Source="{Binding CameraRecordingVm.UiBitmap}"
+                    <Image Source="{Binding CameraVm.UiBitmap}"
                            Stretch="Uniform"
                            PointerWheelChanged="OnImagePointerWheelChanged"/>
                     
