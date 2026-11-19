@@ -5,12 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using DirectShowLib;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -26,6 +28,9 @@ namespace BalkenBlick.Services.Camera
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
         private CancellationTokenSource? _cts;
+        private Task? _loopTask;
+
+        private bool _disposed;
         private VideoCapture? _capture; 
         private CameraDeviceModel _cameraDeviceModel; // Später über Konstruktor oder Service injection initialisieren
         private int CaptureNumber = 0;
@@ -36,22 +41,65 @@ namespace BalkenBlick.Services.Camera
 
             _cameraDeviceModel = new CameraDeviceModel
             {
-                Index = 0,
+                Index = 1,
                 Width = 640,
                 Height = 480,
-                Fps = 30.0,
+                Fps = 120.0,
                 Codec = "MJPG"  
             };
         }
 
-        public async Task StartAsync()
+        public Task StartAsync()
         {
+            ThrowIfDisposed();
+            if (_cts != null)
+            {
+                return Task.CompletedTask;
+            }
+
             _cts = new CancellationTokenSource();
-            await Task.Run(() => CaptureLoopAsync(_cts.Token));
+            _loopTask = Task.Run(() => CaptureLoopAsync(_cts.Token), _cts.Token);
+            return Task.CompletedTask;
         }
 
         public async Task StopAsync()
         {
+            if (_cts == null)
+            {
+                return;
+            }
+
+            var cts = _cts;
+            var loopTask = _loopTask;
+
+            _cts = null;
+            _loopTask = null;
+
+            cts.Cancel();
+
+            if (loopTask != null)
+            {
+                try
+                {
+                    await loopTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Reguläres Beenden bei Abbruch
+                }
+            }
+
+            cts.Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;
@@ -59,11 +107,35 @@ namespace BalkenBlick.Services.Camera
 
         public async Task CaptureLoopAsync(CancellationToken token)
         {
-            _capture = new VideoCapture(_cameraDeviceModel.Index);
+            Debug.WriteLine("VideoCapture wird gestartet...");
+            DsDevice[] systemCameras = DsDevice.GetDevicesOfCat(FilterCategory.VideoInputDevice);
+
+            for (int i = 0; i < systemCameras.Length; i++)
+            {
+                Debug.WriteLine($"Index: {i}");
+                Debug.WriteLine($"Name: {systemCameras[i].Name}");
+                Debug.WriteLine($"DevicePath: {systemCameras[i].DevicePath}"); // Enthält VID & PID
+                Debug.WriteLine("-----------------------------------");
+            }
+
+            _capture = new VideoCapture(_cameraDeviceModel.Index, VideoCaptureAPIs.DSHOW);
             _capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC(_cameraDeviceModel.Codec[0], _cameraDeviceModel.Codec[1], _cameraDeviceModel.Codec[2], _cameraDeviceModel.Codec[3]));
             _capture.Set(VideoCaptureProperties.FrameWidth, _cameraDeviceModel.Width);
             _capture.Set(VideoCaptureProperties.FrameHeight, _cameraDeviceModel.Height);
             _capture.Set(VideoCaptureProperties.Fps, _cameraDeviceModel.Fps);
+
+            double actualWidth = _capture.Get(VideoCaptureProperties.FrameWidth);
+            double actualHeight = _capture.Get(VideoCaptureProperties.FrameHeight);
+            double actualFps = _capture.Get(VideoCaptureProperties.Fps);
+            Debug.WriteLine($"Tatsächliche Einstellungen: {actualWidth}x{actualHeight} @ {actualFps} FPS");
+
+            if (!_capture.IsOpened())
+            {
+                throw new InvalidOperationException($"Kamera mit Index {_cameraDeviceModel.Index} konnte nicht geöffnet werden.");
+            }
+
+
+            Debug.WriteLine($"Video Capture gestartet");
 
             while (!token.IsCancellationRequested)
             {
@@ -78,6 +150,10 @@ namespace BalkenBlick.Services.Camera
                 frameModel.CaptureNumber = CaptureNumber;
                 await _frameChannelWriter.WriteAsync(frameModel); // FrameModel wird mit refCount 1 übergeben
             }
+        }
+        private void ThrowIfDisposed()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
         }
     }
     public sealed class DecoyFrameCaptureService : IFrameCaptureService, IDisposable

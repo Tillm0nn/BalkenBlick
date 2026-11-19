@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Camera.Interfaces;
@@ -20,6 +21,7 @@ namespace BalkenBlick.ViewModels
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
         private CancellationTokenSource? _loadFrameCts;
+        private bool _disposed;
 
         [ObservableProperty]
         private WriteableBitmap? _UiBitmap;
@@ -30,7 +32,7 @@ namespace BalkenBlick.ViewModels
 
         // --- Timeline / Slider Propertys ---
         [ObservableProperty]
-        private double? _timelineMaximum;
+        private double _timelineMaximum;
         [ObservableProperty]
         private double _currentTimelinePosition;
 
@@ -66,15 +68,28 @@ namespace BalkenBlick.ViewModels
 
         private void _displayService_UiUpdateEvent(object? sender, UiUpdateModel e)
         {
-            if (IsFollowTail)
+            Dispatcher.UIThread.Post(() =>
             {
-                UiBitmap?.Dispose();
-                UiBitmap = e.UiBitmap;
-            }
+                if (_disposed)
+                {
+                    e.UiBitmap?.Dispose();
+                    return;
+                }
 
-            _isProgrammaticChange = true;
-            TimelineMaximum = (double?)e.FrameNumber;
-            _isProgrammaticChange = false;
+                _isProgrammaticChange = true;
+                TimelineMaximum = (double)e.FrameNumber;
+                _isProgrammaticChange = false;
+
+                if (!IsFollowTail)
+                {
+                    e.UiBitmap?.Dispose();
+                    return;
+                }
+
+                var oldBitmap = UiBitmap;
+                UiBitmap = e.UiBitmap;
+                oldBitmap?.Dispose();
+            });
         }
 
         partial void OnCurrentTimelinePositionChanged(double value)
@@ -100,21 +115,47 @@ namespace BalkenBlick.ViewModels
             {
                 var newBitmap = await _displayService.GetFrameForIndexAsync(frameIndex, token);
 
-                if (token.IsCancellationRequested)
+                await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    newBitmap?.Dispose();
-                    return;
-                }
+                    if (_disposed || token.IsCancellationRequested)
+                    {
+                        newBitmap?.Dispose();
+                        return;
+                    }
 
-                // Erst das neue Bild zuweisen, DANN das alte freigeben
-                var oldBitmap = UiBitmap;
-                UiBitmap = newBitmap;
-                oldBitmap?.Dispose();
+                    // Erst das neue Bild an die UI übergeben, dann das alte freigeben.
+                    var oldBitmap = UiBitmap;
+                    UiBitmap = newBitmap;
+                    oldBitmap?.Dispose();
+                });
             }
             catch (OperationCanceledException)
             {
                 // Gewolltes Abbrechen beim schnellen Ziehen des Sliders -> ignorieren
             }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            _displayService.UiUpdateEvent -= _displayService_UiUpdateEvent;
+            _loadFrameCts?.Cancel();
+            _loadFrameCts?.Dispose();
+            _loadFrameCts = null;
+
+            void ClearBitmap()
+            {
+                var oldBitmap = UiBitmap;
+                UiBitmap = null;
+                oldBitmap?.Dispose();
+            }
+
+            if (Dispatcher.UIThread.CheckAccess())
+                ClearBitmap();
+            else
+                Dispatcher.UIThread.Post(ClearBitmap);
         }
     }
 }

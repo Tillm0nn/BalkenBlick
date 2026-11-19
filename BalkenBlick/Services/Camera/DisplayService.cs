@@ -48,8 +48,6 @@ public class DisplayService : IDisplayService
         get => _isLive;
         set => _isLive = value;
     }
-    private UiUpdateModel UiUpdateData = new();
-
     public DisplayService(
         [FromKeyedServices("IndexingToDisplay")] ChannelReader<FrameModel> channelReader,
         IFrameModelPoolService frameModelPoolService,
@@ -115,13 +113,17 @@ public class DisplayService : IDisplayService
                 continue;
             try
             {
-                UiUpdateData.FrameNumber = frame.Number;
-                if (_isLive)
+                var update = new UiUpdateModel
                 {
-                    UiUpdateData.UiBitmap?.Dispose();
-                    UiUpdateData.UiBitmap = MatToWriteableBitmap(frame.Mat);
-                }
-                UiUpdateEvent?.Invoke(this, UiUpdateData);
+                    FrameNumber = frame.Number,
+                    UiBitmap = _isLive ? MatToWriteableBitmap(frame.Mat) : null
+                };
+
+                var handler = UiUpdateEvent;
+                if (handler is null)
+                    update.UiBitmap?.Dispose();
+                else
+                    handler.Invoke(this, update);
             }
             finally
             {

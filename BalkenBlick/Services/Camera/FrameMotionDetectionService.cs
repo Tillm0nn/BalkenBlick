@@ -10,6 +10,7 @@ using OpenCvSharp;
 using BalkenBlick.Services.Camera.Interfaces;
 using System.Linq;
 using BalkenBlick.Services.Settings;
+using System.Diagnostics;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -67,6 +68,7 @@ namespace BalkenBlick.Services.Camera
 
         public Task StartAsync()
         {
+            Debug.Write("Motion.StartAsync() aufgerufen");
             if (_disposed) throw new ObjectDisposedException(nameof(FrameMotionDetectionService));
             if (_cts != null) return Task.CompletedTask;
 
@@ -127,6 +129,7 @@ namespace BalkenBlick.Services.Camera
 
         public async Task DetectionLoopAsync(CancellationToken cancellationToken)
         {
+            Debug.WriteLine("DetectionLoop gestartet!");
             while (!cancellationToken.IsCancellationRequested)
             {
                 while (await _frameChannelReader.WaitToReadAsync(cancellationToken))
