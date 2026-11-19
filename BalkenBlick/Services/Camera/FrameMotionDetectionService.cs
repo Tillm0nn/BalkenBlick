@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using BalkenBlick.Services.Camera.Interfaces;
 using System.Linq;
+using BalkenBlick.Services.Settings;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -18,12 +19,14 @@ namespace BalkenBlick.Services.Camera
         Task StopAsync();
     }
 
-    public class FrameMotionDetectionService : IFrameMotionDetectionService
+    public class FrameMotionDetectionService : IFrameMotionDetectionService, IDisposable
     {
         private readonly IFrameModelPoolService _frameModelPoolService;
-
+        private readonly IAppSettingsService _appSettingsService;
 
         private CancellationTokenSource? _cts;
+        private Task? _loopTask;
+        private bool _disposed;
         private readonly ChannelReader<FrameModel> _frameChannelReader;
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
@@ -35,26 +38,90 @@ namespace BalkenBlick.Services.Camera
         private readonly Queue<FrameModel> _preRollFrameModelQueue = new Queue<FrameModel>();
         private int _postRollCounter = 0;
 
+
+        // Feste Zielgröße für massives Downscaling (z. B. 320x240 statt Full-HD)
+        private readonly Size _targetSize = new Size(320, 240);
+
+        // Vorallokierte Arbeits-Mats (werden in-place wiederverwendet)
+        private readonly Mat _resizedFrame = new Mat();
+        private readonly Mat _grayFrame = new Mat();
+        private readonly Mat _fgMask = new Mat();
+        private readonly Mat _binaryMask = new Mat();
+
+        // Background Subtractor für Bewegungserkennung
+        private readonly BackgroundSubtractorMOG2 _mog2;
+
         public FrameMotionDetectionService(
             [FromKeyedServices("CaptureToMotion")] ChannelReader<FrameModel> frameChannelReader,
-            [FromKeyedServices("MotionToIndexing")] ChannelWriter<FrameModel> framChannelWriter,
-            IFrameModelPoolService frameModelPoolService)
+            [FromKeyedServices("MotionToIndexing")] ChannelWriter<FrameModel> frameChannelWriter,
+            IFrameModelPoolService frameModelPoolService,
+            IAppSettingsService appSettingsService)
         {
             _frameChannelReader = frameChannelReader;
-            _frameChannelWriter = framChannelWriter;
+            _frameChannelWriter = frameChannelWriter;
             _frameModelPoolService = frameModelPoolService;
+            _appSettingsService = appSettingsService;
+
+            _mog2 = BackgroundSubtractorMOG2.Create(_appSettingsService.CurrentSettings.MotionHistoryFramesCount, 200, true);
         }
 
-        public async Task StartAsync()
+        public Task StartAsync()
         {
+            if (_disposed) throw new ObjectDisposedException(nameof(FrameMotionDetectionService));
+            if (_cts != null) return Task.CompletedTask;
+
             _cts = new CancellationTokenSource();
-            await Task.Run(() => DetectionLoopAsync(_cts.Token));
+            _loopTask =  Task.Run(() => DetectionLoopAsync(_cts.Token), _cts.Token);
+            return Task.CompletedTask;
         }
         public async Task StopAsync()
         {
+            if (_cts == null) return;
+
+            _cts.Cancel();
+
+            if (_loopTask != null)
+            {
+                try
+                {
+                    await _loopTask;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Reguläres Beenden
+                }
+            }
+
+            _cts.Dispose();
+            _cts = null;
+            _loopTask = null;
+
+            while(_preRollFrameModelQueue.Count > 0)
+            {
+                _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
+            }
+            _postRollCounter = 0;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;
+
+            while (_preRollFrameModelQueue.Count > 0)
+            {
+                _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
+            }
+
+            _resizedFrame.Dispose();
+            _grayFrame.Dispose();
+            _fgMask.Dispose();
+            _binaryMask.Dispose();
+            _mog2.Dispose();
         }
 
         public async Task DetectionLoopAsync(CancellationToken cancellationToken)
@@ -72,17 +139,17 @@ namespace BalkenBlick.Services.Camera
                                 while (_preRollFrameModelQueue.Count > 0)
                                 {
                                     var preFrame = _preRollFrameModelQueue.Dequeue();
-                                    await _frameChannelWriter.WriteAsync(preFrame);
+                                    await _frameChannelWriter.WriteAsync(preFrame, cancellationToken);
                                 }
                             }
                          
                             _postRollCounter = PostRollFrameCount; // Wenn Bewegung erkannt wird der Counter zurückgesetzt.
 
-                            await _frameChannelWriter.WriteAsync(frame); //Hier wird das aktuelle Frame, nach den preRollFrames in den Channel geschrieben.
+                            await _frameChannelWriter.WriteAsync(frame, cancellationToken); //Hier wird das aktuelle Frame, nach den preRollFrames in den Channel geschrieben.
                         }
                         else if (_postRollCounter > 0) // Keine Bewegung erkannt, wir sind aber in Post Roll Frames!
                         {
-                            await _frameChannelWriter.WriteAsync(frame); //Hier wird das aktuelle frame als PostRollFrame ohne Beweung in den Output Channel geschrieben.
+                            await _frameChannelWriter.WriteAsync(frame, cancellationToken); //Hier wird das aktuelle frame als PostRollFrame ohne Beweung in den Output Channel geschrieben.
                             _postRollCounter--;
                         }
                         else // Keine Beweung erkannt und nicht in PostRollFrames
@@ -91,7 +158,7 @@ namespace BalkenBlick.Services.Camera
 
                             if (_preRollFrameModelQueue.Count() > PreRollFrameCount)
                             {
-                                _preRollFrameModelQueue.Dequeue().Release();
+                                _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
                             }
                         }
                     }
@@ -99,9 +166,28 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
+
         public bool DetectMotion(Mat frame)
         {
-            return false;
+            // 1. Ursprungs-Frame nur lesen und massiv auf feste Größe herunterskalieren.
+            // _resizedFrame behält seinen Buffer und wird ohne neue Allokation überschrieben.
+            Cv2.Resize(frame, _resizedFrame, _targetSize, 0, 0, InterpolationFlags.Nearest);
+
+            // 2. In Graustufen umwandeln (reduziert Datenmenge und beschleunigt MOG2 deutlich)
+            Cv2.CvtColor(_resizedFrame, _grayFrame, ColorConversionCodes.BGR2GRAY);
+
+            // 3. Hintergrundsubtraktion auf dem kleinen Graustufenbild ausführen
+            _mog2.Apply(_grayFrame, _fgMask, _appSettingsService.CurrentSettings.LearningRate);
+
+            // 4. Rauschen/Schatten herausfiltern -> Binärmaske (0 oder 255)
+            Cv2.Threshold(_fgMask, _binaryMask, _appSettingsService.CurrentSettings.MotionVarThreshold, 255, ThresholdTypes.Binary);
+
+            // 5. Anzahl veränderter Pixel zählen
+            int motionPixels = Cv2.CountNonZero(_binaryMask);
+
+            // Schwellenwert 
+            return motionPixels > _appSettingsService.CurrentSettings.MotionPixelThreshold;
         }
     }
+    
 }

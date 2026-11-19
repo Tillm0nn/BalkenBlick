@@ -74,7 +74,7 @@ namespace BalkenBlick.Services.Settings
             SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        public async Task SetMotionSettingsAsync(double pixelThreshold, int historyFramesCount, double varianceThreshold)
+        public async Task SetMotionSettingsAsync(int pixelThreshold, int historyFramesCount, double varianceThreshold)
         {
             if (pixelThreshold < 0 || historyFramesCount < 0 || varianceThreshold < 0)
             {

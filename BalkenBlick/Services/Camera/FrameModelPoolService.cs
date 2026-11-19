@@ -48,6 +48,7 @@ namespace BalkenBlick.Services.Camera
             model.Release();
             if (model.refCount == 0)
             {
+                model.Reset();
                 frameModelPool.Add(model);
             }
         }

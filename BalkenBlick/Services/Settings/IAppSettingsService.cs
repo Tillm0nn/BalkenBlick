@@ -13,7 +13,7 @@ namespace BalkenBlick.Services.Settings
         Task LoadSettingsAsync();
         Task SetBaseDirectoryAsync(string baseDirectory);
         Task SetMotionSettingsAsync(
-            double pixelThreshold,
+            int pixelThreshold,
             int historyFramesCount,
             double varianceThreshold);
         Task SetPreAndPostRollFramesAsync(

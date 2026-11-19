@@ -30,10 +30,6 @@ namespace BalkenBlick.Models
         public void Release()
         {
             Interlocked.Decrement(ref refCount);
-            if (refCount == 0)
-            {
-                Reset();
-            }
         }
 
         public void Reset()

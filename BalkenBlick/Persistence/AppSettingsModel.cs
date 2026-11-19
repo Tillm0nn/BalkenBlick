@@ -16,8 +16,9 @@ namespace BalkenBlick.Persistence
         //=====================
 
         //Bewegungserkennungs Einstellungen
-        public double MotionPixelThreshold { get; set; } = 1000 ; // Wie viele Pixel sich ändern müssen, damit es als Bewegung zählt Empfehlung 500 - 2.000
-        public int MotionHistoryFramesCount { get; set; } = 50; // Wie viele Frames als History verwendet werden Empfehlung 30-50
+        public int MotionPixelThreshold { get; set; } = 1000 ; // Wie viele Pixel sich ändern müssen, damit es als Bewegung zählt Empfehlung 500 - 2.000
+        public int MotionHistoryFramesCount { get; set; } = 50; // Wie viele Frames als History verwendet werden Empfehlung 30-50. NICHT ZUR LAUFZEIT ANPASSBAR!!! TODO
+        public double LearningRate { get; set; } = -1; // Wie Aggresiv das aktuelle Frame den Hintergrund verändert: -1 automatisch. 
         public double MotionVarThreshold { get; set; } = 25; //Ab wann ein einzelnes Pixel als geändert angesehen wird EMpfehlung 25-35
 
         //Frames vor / Nach erkannter Bewegung die gespeichert werden
