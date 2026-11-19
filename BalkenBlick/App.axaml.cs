@@ -39,7 +39,7 @@ public partial class App : Application
 
         collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
-        collection.AddSingleton<IFrameCaptureService, FrameCaptureService>();
+        collection.AddSingleton<IFrameCaptureService, DecoyFrameCaptureService>(); // DECOY
         //Channel von FrameCaptureService zu FrameMotionDetectionService
         collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToMotion", (sp, key) =>
             Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
@@ -90,6 +90,18 @@ public partial class App : Application
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToPersistance").Writer);
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToPersistance", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToPersistance").Reader);
+        //Channel von FrameIndexingService zu DisplayService
+        collection.AddKeyedSingleton<Channel<FrameModel>>("IndexingToDisplay", (sp, key) =>
+            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(1)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleWriter = true,
+                SingleReader = true
+            }));
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("IndexingToDisplay", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToDisplay", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Reader);
         collection.AddSingleton<IFramePersistenceService, FramePersistenceService>();
 
 
