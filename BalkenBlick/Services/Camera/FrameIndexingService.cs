@@ -13,8 +13,6 @@ namespace BalkenBlick.Services.Camera
     {
         Task StartAsync();
         Task StopAsync();
-
-        event EventHandler<FrameModel> NewFrame; 
     }
     public class FrameIndexingService : IFrameIndexingService
     {

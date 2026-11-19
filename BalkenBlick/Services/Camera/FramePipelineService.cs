@@ -15,19 +15,22 @@ namespace BalkenBlick.Services.Camera
         private readonly IFrameMotionDetectionService _frameMotionDetectionService;
         private readonly IFrameIndexingService _frameIndexingService;
         private readonly IFramePersistenceService _framePersistenceService;
+        private readonly IFrameDisplayService _frameDisplayService;
 
         public FramePipelineService(
             IFrameModelPoolService frameModelPoolService,
             IFrameCaptureService frameCaptureService,
             IFrameMotionDetectionService frameMotionDetectionService,
             IFrameIndexingService frameIndexingService,
-            IFramePersistenceService framePersistanceSerivce)
+            IFramePersistenceService framePersistanceSerivce,
+            IFrameDisplayService frameDisplayService)
         {
             _frameModelPoolService = frameModelPoolService;
             _frameCaptureService = frameCaptureService;
             _frameMotionDetectionService = frameMotionDetectionService;
             _frameIndexingService = frameIndexingService;
             _framePersistenceService = framePersistanceSerivce;
+            _frameDisplayService = frameDisplayService;
         }
 
         public async Task StartAsync()
@@ -38,6 +41,7 @@ namespace BalkenBlick.Services.Camera
             await _frameMotionDetectionService.StartAsync();
             await _frameIndexingService.StartAsync();
             await _framePersistenceService.StartAsync();
+            await _frameDisplayService.StartAsync();
         }
 
         public async Task RunFramePipelineAsync()

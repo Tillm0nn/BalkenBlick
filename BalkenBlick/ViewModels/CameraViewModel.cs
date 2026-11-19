@@ -1,7 +1,9 @@
 ﻿using Avalonia.Media.Imaging;
+using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Camera.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
+using OpenCvSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -11,13 +13,13 @@ namespace BalkenBlick.ViewModels
     public partial class CameraViewModel : ObservableObject
     {
         private readonly IFramePipelineSerivce _framePipelineSerivce;
-        private readonly IFramePersistenceService _framePersistenceService; //Später über FrameDisplay Service??
+        private readonly IDisplayService _displayService; 
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
 
         [ObservableProperty]
-        private Bitmap? _UiBitmap;
+        private WriteableBitmap? _UiBitmap;
         [ObservableProperty]
         private bool _isRecording;
         [ObservableProperty]
@@ -25,16 +27,18 @@ namespace BalkenBlick.ViewModels
 
         // --- Timeline / Slider Propertys ---
         [ObservableProperty]
-        private double _timelineMaximum;
+        private double? _timelineMaximum;
         [ObservableProperty]
         private double _currentTimelinePosition;
 
         public CameraViewModel(
             IFramePipelineSerivce framePipelineSerivce,
-            IFramePersistenceService framePersistenceService)
+            IDisplayService displayService)
         {
             _framePipelineSerivce = framePipelineSerivce;
-            _framePersistenceService = framePersistenceService;
+            _displayService = displayService;
+
+            _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
         }
 
         /// <summary>
@@ -50,6 +54,39 @@ namespace BalkenBlick.ViewModels
             {
                 // Aufnahme stoppen 
             }
+        }
+
+        partial void OnIsFollowTailChanged(bool value)
+        {
+            _displayService.IsLive = value;
+        }
+
+        private void _displayService_UiUpdateEvent(object? sender, UiUpdateModel e)
+        {
+            if (IsFollowTail)
+            {
+                UiBitmap?.Dispose();
+                UiBitmap = e.UiBitmap;
+            }
+
+            _isProgrammaticChange = true;
+            TimelineMaximum = (double?)e.FrameNumber;
+            _isProgrammaticChange = false;
+        }
+
+        partial void OnCurrentTimelinePositionChanged(double value)
+        {
+            // Wenn die Änderung vom Code (Live-Modus) kam, NICHT von der Festplatte laden!
+            if (_isProgrammaticChange) return;
+
+            // Sobald der User manuell scrollt/scrubbt, Follow Tail automatisch ausschalten,
+            // damit die Ansicht in der Vergangenheit stehen bleibt und nicht zum Live-Bild springt.
+            IsFollowTail = false;
+
+            // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service
+            UiBitmap?.Dispose();
+            UiBitmap = _displayService.GetFrameForIndex((int)value);
+
         }
     }
 }

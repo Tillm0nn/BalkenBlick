@@ -92,12 +92,21 @@ public partial class App : Application
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToPersistance").Reader);
         //Channel von FrameIndexingService zu DisplayService
         collection.AddKeyedSingleton<Channel<FrameModel>>("IndexingToDisplay", (sp, key) =>
-            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(1)
             {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleWriter = true,
-                SingleReader = true
-            }));
+                var poolService = sp.GetRequiredService<FrameModelPoolService>();
+
+                return Channel.CreateBounded<FrameModel>(
+                new BoundedChannelOptions(1)
+                {
+                    FullMode = BoundedChannelFullMode.DropOldest,
+                    SingleWriter = true,
+                    SingleReader = true
+                },
+                itemDropped: droppedFrame =>
+                {
+                    poolService.ReturnFrameModel(droppedFrame);
+                });
+        });
         collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("IndexingToDisplay", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Writer);
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToDisplay", (sp, key) =>
