@@ -8,6 +8,10 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Settings
 {
+    public interface ILogService
+    {
+        Task LogAsync(string message);
+    }
     public class LogService : ILogService
     {
         bool log = true; // TODO: Log-Level aus den Einstellungen laden, z.B. _appSettingsService.CurrentSettings.LogLevel

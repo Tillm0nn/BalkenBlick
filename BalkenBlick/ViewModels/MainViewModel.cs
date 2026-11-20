@@ -34,6 +34,12 @@ public partial class MainViewModel : ViewModelBase
     //======================================================
     [ObservableProperty]
     private EventSettingsViewModel _eventSettingsVm;
+
+
+
+    private readonly IDialogService _dialogService;
+    private readonly Func<CameraSelectorViewModel> _cameraSelectorVmFactory;
+    private readonly Func<CameraSettingsViewModel> _cameraSettingsVmFactory;
     //======================================================
     // Kamera & Display Services 
     //======================================================
@@ -42,7 +48,7 @@ public partial class MainViewModel : ViewModelBase
     private int? _activeCameraIndex;
 
     [ObservableProperty]
-    private CameraDeviceInfo? _activeCameraDetails;
+    private CameraDeviceModel? _activeCameraDetails;
 
     [ObservableProperty]
     private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
@@ -56,7 +62,10 @@ public partial class MainViewModel : ViewModelBase
         CameraViewModel cameraViewModel,
         AthleteManagementViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
-        ILogService logService)
+        ILogService logService,
+        IDialogService dialogService,
+        Func<CameraSelectorViewModel> cameraSelectorViewModelFactory,
+        Func<CameraSettingsViewModel> cameraSettingsViewModelFactory)
     {
         _eventService = eventService;
         _eventSettingsVm = eventSettingsVm;
@@ -65,29 +74,9 @@ public partial class MainViewModel : ViewModelBase
         _athleteVm = athleteManagementViewModel;
         _appSettingsService = appSettingsService;
         _logService = logService;
-
-    }
-
-    partial void OnActiveCameraDetailsChanged(CameraDeviceInfo? value)
-    {
-        // Sobald sich die Kamera ändert (oder eine ausgewählt wird), 
-        // können wir das CameraRecordingVm sicher (neu) erstellen:
-        if (value != null)
-        {
-            /*CameraRecordingVm?.Dispose();
-
-            var pipelineService = _pipelineFactory(value);
-            
-            // Alle benötigten Services sauber übergeben:
-            CameraRecordingVm = new CameraRecordingViewModel(
-                pipelineService,
-                _playbackService,
-                CameraDisplayService,
-                _eventService
-            );
-
-            OnPropertyChanged(nameof(CameraRecordingVm));*/
-        }
+        _dialogService = dialogService;
+        _cameraSelectorVmFactory = cameraSelectorViewModelFactory;
+        _cameraSettingsVmFactory = cameraSettingsViewModelFactory;
     }
 
     //Event Logik
@@ -108,33 +97,17 @@ public partial class MainViewModel : ViewModelBase
     //Kamera Auswahl und Settings
     //======================================================
     [RelayCommand]
-    private void OpenCameraSelector()
+    private async Task OpenCameraSelectorAsync()
     {
-        var popupViewModel = new CameraSelectorViewModel();
+        var popupViewModel = _cameraSelectorVmFactory();
 
-        var popupWindow = new CameraSelectorWindow
-        {
-            DataContext = popupViewModel
-        };
-
-        popupViewModel.CameraSelectedAction = (selectedCameraInfo) =>
-        {
-            if (selectedCameraInfo != null)
-            {
-                ActiveCameraDetails = selectedCameraInfo;
-                ActiveCameraIndex = selectedCameraInfo.Index;
-                ActiveCameraDisplay = selectedCameraInfo.DisplayName;
-            }
-            popupWindow.Close();
-        };
-
-        popupViewModel.CloseAction = () => popupWindow.Close();
-
-        popupWindow.Show();
+        await _dialogService.ShowDialogAsync(
+            popupViewModel,
+            bindClose: close => popupViewModel.CloseAction = close);
     }
 
     [RelayCommand]
-    private void OpenCameraSettings()
+    private async Task OpenCameraSettings()
     {
         if (ActiveCameraDetails == null)
         {
@@ -142,27 +115,11 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var settingsViewModel = new CameraSettingsViewModel(ActiveCameraDetails, _logService, _appSettingsService);
+        var popupViewModel = _cameraSelectorVmFactory();
 
-        var settingsWindow = new CameraSettingsWindow
-        {
-            DataContext = settingsViewModel
-        };
-
-        settingsViewModel.SettingsAppliedAction = (updatedCameraInfo) =>
-        {
-            if (updatedCameraInfo != null)
-            {
-                ActiveCameraDetails = updatedCameraInfo;
-                ActiveCameraIndex = updatedCameraInfo.Index;
-                ActiveCameraDisplay = updatedCameraInfo.DisplayName;
-            }
-            settingsWindow.Close();
-        };
-
-        settingsViewModel.CloseAction = () => settingsWindow.Close();
-
-        settingsWindow.Show();
+        await _dialogService.ShowDialogAsync(
+            popupViewModel,
+            bindClose: close => popupViewModel.CloseAction = close);
     }
 
     //======================================================

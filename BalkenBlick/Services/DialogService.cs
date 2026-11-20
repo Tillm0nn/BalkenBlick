@@ -1,13 +1,32 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services
 {
+    public interface IDialogService
+    {
+        Task<string?> ShowFolderPickerAsync(string title = "Ordner auswählen");
+        Task ShowDialogAsync<TViewModel>(TViewModel viewModel, Action<Action>? bindClose = null)
+                where TViewModel : class;
+    }
+
     public class DialogService : IDialogService
     {
+        private readonly Dictionary<Type, Func<Window>> _windowFactories = new();
+
+        public void RegisterWindow<TViewModel, TWindow>()
+        where TViewModel : class
+        where TWindow : Window, new()
+        {
+            _windowFactories[typeof(TViewModel)] = () => new TWindow();
+        }
+
         public async Task<string?> ShowFolderPickerAsync(string title = "Ordner auswählen")
         {
             // Das aktuelle Hauptfenster oder TopLevel ermitteln
@@ -30,6 +49,26 @@ namespace BalkenBlick.Services
             }
 
             return null;
+        }
+
+        public async Task ShowDialogAsync<TViewModel>(TViewModel viewModel, Action<Action>? bindClose = null)
+        where TViewModel : class
+        {
+            if (!_windowFactories.TryGetValue(typeof(TViewModel), out var createWindow))
+                throw new InvalidOperationException($"Kein Window für {typeof(TViewModel).Name} registriert.");
+
+            var desktop = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+            var owner = desktop?.MainWindow;
+            if (owner is null)
+                return;
+
+            var dialog = createWindow();
+            dialog.DataContext = viewModel;
+
+            // Ermöglicht es dem ViewModel (über CloseAction), das Window aus dem Code heraus zu schließen
+            bindClose?.Invoke(() => dialog.Close());
+
+            await dialog.ShowDialog(owner);
         }
     }
 }

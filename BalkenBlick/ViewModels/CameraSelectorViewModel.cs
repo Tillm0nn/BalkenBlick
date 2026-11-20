@@ -14,15 +14,15 @@ namespace BalkenBlick.ViewModels;
 public partial class CameraSelectorViewModel : ViewModelBase
 {
     public Action? CloseAction { get; set; }
-    public Action<CameraDeviceInfo?>? CameraSelectedAction { get; set; }
+    public Action<CameraDeviceModel?>? CameraSelectedAction { get; set; }
 
     // Speicher für verfügbare Kameras, ObservableProperty informiert die UI über Änderungen
     [ObservableProperty]
-    private ObservableCollection<CameraDeviceInfo> availableCameras = [];
+    private ObservableCollection<CameraDeviceModel> availableCameras = [];
 
     // Speicher für die ausgewählte Kamera, ObservableProperty informiert die UI über Änderungen
     [ObservableProperty]
-    private CameraDeviceInfo? selectedCamera;
+    private CameraDeviceModel? selectedCamera;
 
     [ObservableProperty]
     private bool isScanning;
@@ -50,7 +50,7 @@ public partial class CameraSelectorViewModel : ViewModelBase
         AvailableCameras.Clear();
 
         // ConcurrentBag ist thread-sicher und ideal, um Ergebnisse aus parallelen Threads zu sammeln
-        var foundCameras = new ConcurrentBag<CameraDeviceInfo>();
+        var foundCameras = new ConcurrentBag<CameraDeviceModel>();
 
         await Task.Run(() =>
         {
@@ -68,7 +68,7 @@ public partial class CameraSelectorViewModel : ViewModelBase
                         int height = (int)capture.Get(VideoCaptureProperties.FrameHeight);
                         double fps = capture.Get(VideoCaptureProperties.Fps);
 
-                        var cameraInfo = new CameraDeviceInfo
+                        var cameraInfo = new CameraDeviceModel
                         {
                             Index = i,
                             Name = $"Device Index {i}",

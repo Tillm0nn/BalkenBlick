@@ -18,10 +18,10 @@ public partial class CameraSettingsViewModel : ViewModelBase
     public AppSettingsModel CurrentAppSettings => _appSettingsService.CurrentSettings;
     
     public Action? CloseAction { get; set; }
-    public Action<CameraDeviceInfo?>? SettingsAppliedAction { get; set; }
+    public Action<CameraDeviceModel?>? SettingsAppliedAction { get; set; }
 
     [ObservableProperty]
-    private CameraDeviceInfo? currentCamera;
+    private CameraDeviceModel? currentCamera;
 
     // Hilfsklasse / Record für die Auflösungs-Auswahl im Dropdown
     public record ResolutionOption(string Label, int Width, int Height);
@@ -48,7 +48,7 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private double selectedFps = 30.0;
 
-    public CameraSettingsViewModel(CameraDeviceInfo? cameraDeviceInfo, ILogService logService, IAppSettingsService appSettingsService)
+    public CameraSettingsViewModel(CameraDeviceModel? cameraDeviceInfo, ILogService logService, IAppSettingsService appSettingsService)
     {
         CurrentCamera = cameraDeviceInfo;
         _logService = logService;
@@ -79,7 +79,7 @@ public partial class CameraSettingsViewModel : ViewModelBase
         if (SelectedResolution == null || CurrentCamera == null) return;
 
         // Direktes Übernehmen ohne blockierenden Kamera-Test
-        var updatedCamera = new CameraDeviceInfo
+        var updatedCamera = new CameraDeviceModel
         {
             Index = CurrentCamera.Index,
             Name = CurrentCamera.Name,

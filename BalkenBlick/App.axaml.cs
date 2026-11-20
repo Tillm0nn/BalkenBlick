@@ -34,7 +34,7 @@ public partial class App : Application
         collection.AddSingleton<IEventService, EventService>();
         collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
-        collection.AddTransient<IDialogService, DialogService>();
+        //collection.AddTransient<IDialogService, DialogService>();
 
         collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
@@ -123,6 +123,16 @@ public partial class App : Application
         collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();
+
+
+        collection.AddSingleton<IDialogService>(sp =>
+        {
+            var dialogService = new DialogService();
+            dialogService.RegisterWindow<CameraSelectorViewModel, CameraSelectorWindow>();
+            dialogService.RegisterWindow<CameraSettingsViewModel, CameraSettingsWindow>();
+            return dialogService;
+        });
+
         collection.AddTransient<NewEventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
         collection.AddTransient<MainViewModel>();
