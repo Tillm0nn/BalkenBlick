@@ -61,13 +61,13 @@ public partial class MainWindow : Window
     private void OnImagePointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
         // Prüfen, ob das Recording-ViewModel aktiv ist
-        if (DataContext is MainViewModel mainVm && mainVm.CameraRecordingVm != null)
+        if (DataContext is MainViewModel mainVm && mainVm.CameraVm != null)
         {
             // Delta.Y > 0 = Nach oben scrollen (zurück in der Historie / -1 Frame)
             // Delta.Y < 0 = Nach unten scrollen (vorwärts in Richtung Live / +1 Frame)
             int delta = e.Delta.Y > 0 ? -1 : 1;
 
-            mainVm.CameraRecordingVm.StepFrames(delta);
+            mainVm.CameraVm.StepFrames(delta);
 
             // Event als behandelt markieren, damit es nicht vom Window weitergereicht wird
             e.Handled = true;

@@ -2,7 +2,6 @@
 using Avalonia.Media.Imaging;
 using BalkenBlick.Models;
 using BalkenBlick.Services.Camera;
-using BalkenBlick.Services.Camera.Interfaces;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -36,14 +35,8 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private EventSettingsViewModel _eventSettingsVm;
     //======================================================
-    // Camera Recording ViewModel zum Binden an die UI über CameraRecordingVm, wird erst erstellt, wenn eine Kamera ausgewählt wurde
-    //======================================================
-    [ObservableProperty]
-    private CameraRecordingViewModel? _cameraRecordingVm;
-    //======================================================
     // Kamera & Display Services 
     //======================================================
-    public IFrameDisplayService CameraDisplayService { get; }
 
     [ObservableProperty]
     private int? _activeCameraIndex;
@@ -54,27 +47,19 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
 
-    private readonly Func<CameraDeviceInfo, ICameraPipelineService> _pipelineFactory;
-    private readonly IMkvPlaybackService _playbackService;
     //======================================================
     //Konstruktor
     //======================================================
     public MainViewModel(
         EventSettingsViewModel eventSettingsVm,
-        IFrameDisplayService cameraDisplayService,
-        IMkvPlaybackService mkvPlaybackService,
         IEventService eventService,
-        Func<CameraDeviceInfo, ICameraPipelineService> pipelineFactory,
         CameraViewModel cameraViewModel,
         AthleteManagementViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
         ILogService logService)
     {
-        _playbackService = mkvPlaybackService;
         _eventService = eventService;
-        CameraDisplayService = cameraDisplayService;
         _eventSettingsVm = eventSettingsVm;
-        _pipelineFactory = pipelineFactory;
 
         _cameraVm = cameraViewModel;
         _athleteVm = athleteManagementViewModel;
@@ -89,19 +74,19 @@ public partial class MainViewModel : ViewModelBase
         // können wir das CameraRecordingVm sicher (neu) erstellen:
         if (value != null)
         {
-            CameraRecordingVm?.Dispose();
+            /*CameraRecordingVm?.Dispose();
 
             var pipelineService = _pipelineFactory(value);
-            /*
+            
             // Alle benötigten Services sauber übergeben:
             CameraRecordingVm = new CameraRecordingViewModel(
                 pipelineService,
                 _playbackService,
                 CameraDisplayService,
                 _eventService
-            );*/
+            );
 
-            OnPropertyChanged(nameof(CameraRecordingVm));
+            OnPropertyChanged(nameof(CameraRecordingVm));*/
         }
     }
 
@@ -199,8 +184,7 @@ public partial class MainViewModel : ViewModelBase
                 cameraIndex: Convert.ToInt32(ActiveCameraIndex),
                 width: Convert.ToInt32(ActiveCameraDetails.Width),
                 height: Convert.ToInt32(ActiveCameraDetails.Height),
-                fps: Convert.ToInt32(ActiveCameraDetails.Fps),
-                cameraDisplayService: CameraDisplayService // <-- Hier den Service übergeben!
+                fps: Convert.ToInt32(ActiveCameraDetails.Fps)
             );
         }
         else

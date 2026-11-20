@@ -7,7 +7,6 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using BalkenBlick.Models;
 using BalkenBlick.Services;
-using BalkenBlick.Services.Camera.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 

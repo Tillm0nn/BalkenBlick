@@ -1,5 +1,4 @@
-﻿using BalkenBlick.Services.Camera.Interfaces;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using BalkenBlick.Models;
@@ -8,6 +7,12 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
 {
+    public interface IFrameModelPoolService
+    {
+        public Task InitializePoolAsync(int poolSize);
+        public FrameModel RentFrameModel();
+        public void ReturnFrameModel(FrameModel model);
+    }
     public class FrameModelPoolService : IFrameModelPoolService
     {
         private readonly ConcurrentBag<FrameModel> frameModelPool = new();

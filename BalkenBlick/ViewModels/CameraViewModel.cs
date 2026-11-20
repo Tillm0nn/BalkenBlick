@@ -2,7 +2,6 @@
 using Avalonia.Threading;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
-using BalkenBlick.Services.Camera.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;
@@ -134,7 +133,14 @@ namespace BalkenBlick.ViewModels
                 // Gewolltes Abbrechen beim schnellen Ziehen des Sliders -> ignorieren
             }
         }
-
+        /// <summary>
+        /// Bewegt den Timeline-Index um n Frames vor oder zurück (für das Mausrad).
+        /// </summary>
+        public void StepFrames(int delta)
+        {
+            double newPosition = Math.Clamp(CurrentTimelinePosition + delta, 0, TimelineMaximum);
+            CurrentTimelinePosition = newPosition;
+        }
         public void Dispose()
         {
             if (_disposed) return;

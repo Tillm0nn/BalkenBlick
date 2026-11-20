@@ -1,5 +1,4 @@
-﻿using BalkenBlick.Services.Camera.Interfaces;
-using Microsoft.EntityFrameworkCore.Query.Internal;
+﻿using Microsoft.EntityFrameworkCore.Query.Internal;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,6 +7,10 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
 {
+    public interface IFramePipelineSerivce
+    {
+        public Task StartAsync();
+    }
     public class FramePipelineService : IFramePipelineSerivce
     {
         private readonly IFrameModelPoolService _frameModelPoolService;

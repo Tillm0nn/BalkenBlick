@@ -107,6 +107,7 @@ namespace BalkenBlick.ViewModels
             {
                 Id = newEntity.Id,
                 AthleteName = newEntity.Name,
+                Bib = newEntity.Bib,
                 SequenceNumber = newEntity.SequenceNumber
             };
 

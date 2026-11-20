@@ -1,6 +1,4 @@
-﻿using BalkenBlick.Camera.Interfaces;
-using BalkenBlick.Models;
-using BalkenBlick.Services.Camera.Interfaces;
+﻿using BalkenBlick.Models;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
@@ -13,6 +11,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using DirectShowLib;
+using System.Runtime.InteropServices;
 
 namespace BalkenBlick.Services.Camera
 {
@@ -118,7 +117,8 @@ namespace BalkenBlick.Services.Camera
                 Debug.WriteLine("-----------------------------------");
             }
 
-            _capture = new VideoCapture(_cameraDeviceModel.Index, VideoCaptureAPIs.DSHOW);
+            var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? VideoCaptureAPIs.DSHOW : VideoCaptureAPIs.ANY;
+            _capture = new VideoCapture(_cameraDeviceModel.Index, api);
             _capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC(_cameraDeviceModel.Codec[0], _cameraDeviceModel.Codec[1], _cameraDeviceModel.Codec[2], _cameraDeviceModel.Codec[3]));
             _capture.Set(VideoCaptureProperties.FrameWidth, _cameraDeviceModel.Width);
             _capture.Set(VideoCaptureProperties.FrameHeight, _cameraDeviceModel.Height);

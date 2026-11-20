@@ -5,7 +5,6 @@ using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
-using BalkenBlick.Services.Camera.Interfaces;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.ViewModels;
 using BalkenBlick.Views;
@@ -114,20 +113,12 @@ public partial class App : Application
         collection.AddSingleton<IFramePersistenceService, FramePersistenceService>();
         collection.AddSingleton<IDisplayService, DisplayService>();
 
-
-        collection.AddSingleton<IFrameDisplayService, FrameDisplayService>();
-        collection.AddSingleton<IMkvPlaybackService, MkvPlaybackService>();
-        collection.AddTransient<Func<CameraDeviceInfo, ICameraPipelineService>>(provider => cameraDetails =>
-        {
-            return ActivatorUtilities.CreateInstance<CameraPipelineService>(provider, cameraDetails);
-        });
         collection.AddSingleton<ILogService, LogService>();
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteManagementViewModel>();
 
         collection.AddTransient<CameraPreviewViewModel>();
-        collection.AddTransient<CameraRecordingViewModel>();
 
         collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
