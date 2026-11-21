@@ -108,7 +108,8 @@ internal static class Program
                         : 0;
 
                     Console.WriteLine(
-                        $"      [{modeIndex}] {width}x{height} {fps:F2} FPS, subtype={mediaType.subType}, " +
+                        $"      [{modeIndex}] {width}x{height} {fps:F2} FPS, " +
+                        $"Subtype: {DescribeSubtype(mediaType.subType)}, " +
                         $"range={slowestFps:F2}-{fastestFps:F2} FPS");
                 }
                 finally
@@ -196,14 +197,47 @@ internal static class Program
             var setFps = capture.Set(VideoCaptureProperties.Fps, 120);
 
             Console.WriteLine(
-                $"Set results: MJPG={setFourcc}, width={setWidth}, height={setHeight}, fps={setFps}");
+                "Requested format: 640x480, 120 FPS, MJPEG (MJPG)\n" +
+                $"Backend accepted requests: MJPG={FormatSetResult(setFourcc)}, " +
+                $"width={FormatSetResult(setWidth)}, height={FormatSetResult(setHeight)}, " +
+                $"fps={FormatSetResult(setFps)}");
+
+            var reportedWidth = capture.Get(VideoCaptureProperties.FrameWidth);
+            var reportedHeight = capture.Get(VideoCaptureProperties.FrameHeight);
+            var reportedFps = capture.Get(VideoCaptureProperties.Fps);
+            var reportedFourCc = capture.Get(VideoCaptureProperties.FourCC);
             Console.WriteLine(
-                $"Reported mode: {capture.Get(VideoCaptureProperties.FrameWidth):F0}x" +
-                $"{capture.Get(VideoCaptureProperties.FrameHeight):F0} @ " +
-                $"{capture.Get(VideoCaptureProperties.Fps):F2} FPS, " +
-                $"FourCC={FourCcToString(capture.Get(VideoCaptureProperties.FourCC))}");
+                $"Backend-reported mode: {reportedWidth:F0}x{reportedHeight:F0} @ {reportedFps:F2} FPS\n" +
+                $"Backend-reported FourCC: {DescribeFourCc(reportedFourCc)}");
+
+            if (backend == VideoCaptureAPIs.MSMF)
+            {
+                Console.WriteLine(
+                    "Hinweis: MSMF liefert über OpenCV häufig keinen echten Kamerasubtype über " +
+                    "CAP_PROP_FOURCC. Der MSMF-FourCC-Wert ist deshalb nur ein Backendwert; " +
+                    "die gemessene Read-Rate ist für diesen Test die verlässliche Aussage.");
+            }
 
             using var frame = new Mat();
+            var snapshotPath = Path.Combine(
+                Path.GetTempPath(),
+                $"BalkenBlick-{backendName}-camera-{cameraIndex}.jpg");
+            if (capture.Read(frame) && !frame.Empty())
+            {
+                if (Cv2.ImWrite(snapshotPath, frame))
+                {
+                    Console.WriteLine($"Index-verification snapshot: {snapshotPath}");
+                }
+                else
+                {
+                    Console.WriteLine("Could not save the index-verification snapshot.");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Could not read a frame for index verification.");
+            }
+
             var elapsed = Stopwatch.StartNew();
             long successfulFrames = 0;
             long readCalls = 0;
@@ -237,20 +271,47 @@ internal static class Program
 
     private static string FourCcToString(double value)
     {
-        var code = (int)Math.Round(value);
+        var code = unchecked((uint)(int)Math.Round(value));
         if (code == 0)
         {
             return "(not reported)";
         }
 
-        return new string(new[]
-        {
-            (char)(code & 0xFF),
-            (char)((code >> 8) & 0xFF),
-            (char)((code >> 16) & 0xFF),
-            (char)((code >> 24) & 0xFF)
-        });
+        // Hex-only output avoids embedded control characters/newlines from backend values.
+        return $"0x{code:X8}";
     }
+
+    private static string DescribeFourCc(double value)
+    {
+        var code = unchecked((uint)(int)Math.Round(value));
+        var name = code switch
+        {
+            0x47504A4D => "MJPG (Motion-JPEG)",
+            0x32595559 => "YUY2 (unkomprimiertes YUV 4:2:2)",
+            0x00000000 => "nicht verfügbar",
+            _ => "unbekanntes Format"
+        };
+
+        return $"{name}, Wert={FourCcToString(value)}";
+    }
+
+    private static string DescribeSubtype(Guid subtype)
+    {
+        if (subtype == new Guid("47504A4D-0000-0010-8000-00AA00389B71"))
+        {
+            return "MJPEG / Motion-JPEG (GUID " + subtype + ")";
+        }
+
+        if (subtype == new Guid("32595559-0000-0010-8000-00AA00389B71"))
+        {
+            return "YUY2 / unkomprimiertes YUV 4:2:2 (GUID " + subtype + ")";
+        }
+
+        return $"unbekannt (GUID {subtype})";
+    }
+
+    private static string FormatSetResult(bool accepted) =>
+        accepted ? "angenommen" : "nicht angenommen / nicht vom Backend bestätigt";
 
     private static void ReleaseComObject(object? value)
     {
