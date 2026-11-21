@@ -67,9 +67,14 @@
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <ToggleButton x:Name="PreviewToggleButton"
                                       Content="Preview"
-                                      IsChecked="{Binding IsPreviewActive}"
-                                      IsEnabled="{Binding !EventSettingsVm.HasEventContext}"
-                                      />
+                                      IsChecked="{Binding IsPreviewActive}">
+                            <ToggleButton.IsEnabled>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="EventSettingsVm.HasEventContext" Converter="{x:Static BoolConverters.Not}" />
+                                    <Binding Path="CameraVm.IsActiveCamera" />
+                                </MultiBinding>
+                            </ToggleButton.IsEnabled>
+                            </ToggleButton>
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="Recording"
                                       IsChecked="{Binding CameraVm.IsRecording}"
@@ -187,6 +192,7 @@
                         <Slider Minimum="0"
                             Maximum="{Binding CameraVm.TimelineMaximum}"
                             Value="{Binding CameraVm.CurrentTimelinePosition}"
+                            IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                             TickFrequency="1"
                             IsSnapToTickEnabled="True"
                             VerticalAlignment="Center"/>

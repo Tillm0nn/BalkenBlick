@@ -29,7 +29,11 @@ public partial class MainWindow : Window
 
     private void OnToggleButtonKeyDown(object? sender, KeyEventArgs e)
     {
-        System.Diagnostics.Debug.WriteLine($"Gedrückte Taste: {e.Key}");
+        if (e.Key is Key.Left or Key.Right)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"[TIMELINE-KEY] {DateTime.Now:HH:mm:ss.fff} key={e.Key} modifiers={e.KeyModifiers} handled={e.Handled}");
+        }
 
         if (e.Key == Key.CapsLock)
         {

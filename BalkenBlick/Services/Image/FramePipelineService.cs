@@ -10,6 +10,7 @@ namespace BalkenBlick.Services.Camera
     public interface IFramePipelineSerivce
     {
         public Task StartAsync();
+        public Task StopAsync();
     }
     public class FramePipelineService : IFramePipelineSerivce
     {
@@ -47,9 +48,13 @@ namespace BalkenBlick.Services.Camera
             await _DisplayService.StartAsync();
         }
 
-        public async Task RunFramePipelineAsync()
+        public async Task StopAsync()
         {
-            // Hier die Logik für die Frame-Pipeline implementieren
+            await _frameCaptureService.StopAsync();
+            await _frameMotionDetectionService.StopAsync();
+            await _frameIndexingService.StopAsync();
+            await _framePersistenceService.StopAsync();
+            await _DisplayService.StopAsync();
         }
     }
 }

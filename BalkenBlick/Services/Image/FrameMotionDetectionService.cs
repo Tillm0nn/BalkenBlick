@@ -129,12 +129,21 @@ namespace BalkenBlick.Services.Camera
         public async Task DetectionLoopAsync(CancellationToken cancellationToken)
         {
             Debug.WriteLine("DetectionLoop gestartet!");
+#if DEBUG
+            var rateWindowStart = Environment.TickCount64;
+            var framesInRateWindow = 0;
+            var forwardedInRateWindow = 0;
+#endif
+
             while (!cancellationToken.IsCancellationRequested)
             {
                 while (await _frameChannelReader.WaitToReadAsync(cancellationToken))
                 {
                    while(_frameChannelReader.TryRead(out var frame))
                     {
+#if DEBUG
+                        framesInRateWindow++;
+#endif
                         if (DetectMotion(frame.Mat)) // Wird ausgeführt, wenn im aktuellen Frame bewegung erkannt wird.
                         {
                             if (_postRollCounter == 0) // Ist true, wenn vorher nicht aufgenommen wurde. Also werden alle PreRollFrames in den Output Channel geschrieben.
@@ -143,16 +152,25 @@ namespace BalkenBlick.Services.Camera
                                 {
                                     var preFrame = _preRollFrameModelQueue.Dequeue();
                                     await _frameChannelWriter.WriteAsync(preFrame, cancellationToken);
+#if DEBUG
+                                    forwardedInRateWindow++;
+#endif
                                 }
                             }
                          
                             _postRollCounter = PostRollFrameCount; // Wenn Bewegung erkannt wird der Counter zurückgesetzt.
 
                             await _frameChannelWriter.WriteAsync(frame, cancellationToken); //Hier wird das aktuelle Frame, nach den preRollFrames in den Channel geschrieben.
+#if DEBUG
+                            forwardedInRateWindow++;
+#endif
                         }
                         else if (_postRollCounter > 0) // Keine Bewegung erkannt, wir sind aber in Post Roll Frames!
                         {
                             await _frameChannelWriter.WriteAsync(frame, cancellationToken); //Hier wird das aktuelle frame als PostRollFrame ohne Beweung in den Output Channel geschrieben.
+#if DEBUG
+                            forwardedInRateWindow++;
+#endif
                             _postRollCounter--;
                         }
                         else // Keine Beweung erkannt und nicht in PostRollFrames
@@ -164,6 +182,18 @@ namespace BalkenBlick.Services.Camera
                                 _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
                             }
                         }
+#if DEBUG
+                        var rateNow = Environment.TickCount64;
+                        var elapsedMs = rateNow - rateWindowStart;
+                        if (elapsedMs >= 1000)
+                        {
+                            Debug.WriteLine(
+                                $"[RATE][MOTION] in={framesInRateWindow * 1000.0 / elapsedMs:F1}/s out={forwardedInRateWindow * 1000.0 / elapsedMs:F1}/s");
+                            framesInRateWindow = 0;
+                            forwardedInRateWindow = 0;
+                            rateWindowStart = rateNow;
+                        }
+#endif
                     }
                 }
             }
@@ -189,7 +219,8 @@ namespace BalkenBlick.Services.Camera
             int motionPixels = Cv2.CountNonZero(_binaryMask);
 
             // Schwellenwert 
-            return motionPixels > _appSettingsService.CurrentSettings.MotionPixelThreshold;
+            //return motionPixels > _appSettingsService.CurrentSettings.MotionPixelThreshold;
+            return true; //TEMP TODO MAKES ALL FRAMES MOTION FRAMES
         }
     }
     

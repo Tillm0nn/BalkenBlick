@@ -137,18 +137,64 @@ namespace BalkenBlick.Services.Camera
 
             Debug.WriteLine($"Video Capture gestartet");
 
+#if DEBUG
+            var rateWindowStart = Environment.TickCount64;
+            var framesInRateWindow = 0;
+            var readCallsInRateWindow = 0;
+            var readTimeMsInRateWindow = 0.0;
+            var writeWaitMsInRateWindow = 0.0;
+#endif
+
             while (!token.IsCancellationRequested)
             {
                 FrameModel frameModel = _frameModelPoolService.RentFrameModel();
+
+#if DEBUG
+                var readStart = Stopwatch.GetTimestamp();
+#endif
                 _capture.Read(frameModel.Mat);
+#if DEBUG
+                readCallsInRateWindow++;
+                readTimeMsInRateWindow +=
+                    (Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency;
+#endif
+
                 if (frameModel.Mat.Empty())
                 {
                     _frameModelPoolService.ReturnFrameModel(frameModel);
                     continue;
                 }
+
                 CaptureNumber++;
                 frameModel.CaptureNumber = CaptureNumber;
-                await _frameChannelWriter.WriteAsync(frameModel); // FrameModel wird mit refCount 1 übergeben
+
+#if DEBUG
+                framesInRateWindow++;
+                var writeStart = Stopwatch.GetTimestamp();
+#endif
+                await _frameChannelWriter.WriteAsync(frameModel);
+
+#if DEBUG
+                writeWaitMsInRateWindow +=
+                    (Stopwatch.GetTimestamp() - writeStart) * 1000.0 / Stopwatch.Frequency;
+
+                var rateNow = Environment.TickCount64;
+                var elapsedMs = rateNow - rateWindowStart;
+                if (elapsedMs >= 1000)
+                {
+                    Debug.WriteLine(
+                        $"[RATE][CAPTURE] fps={framesInRateWindow * 1000.0 / elapsedMs:F1} " +
+                        $"total={CaptureNumber} " +
+                        $"avgReadMs={readTimeMsInRateWindow / readCallsInRateWindow:F2} " +
+                        $"avgChannelWriteMs={writeWaitMsInRateWindow / framesInRateWindow:F2}");
+
+                    framesInRateWindow = 0;
+                    readCallsInRateWindow = 0;
+                    readTimeMsInRateWindow = 0.0;
+                    writeWaitMsInRateWindow = 0.0;
+                    rateWindowStart = rateNow;
+                }
+#endif
             }
         }
         private void ThrowIfDisposed()

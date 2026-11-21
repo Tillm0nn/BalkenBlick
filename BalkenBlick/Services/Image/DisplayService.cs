@@ -8,6 +8,7 @@ using OpenCvSharp;
 using OpenCvSharp.Extensions;
 using SkiaSharp;
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -189,6 +190,8 @@ public class DisplayService : IDisplayService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            Debug.WriteLine(
+                $"[TIMELINE-READ-CANCELED] {DateTime.Now:HH:mm:ss.fff} frame={frameNumber}");
             // Das Laden wird z. B. beim schnellen Verschieben des Sliders ersetzt.
             return null;
         }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Channels;
@@ -25,7 +26,7 @@ namespace BalkenBlick.Services.Camera
     {
         private const int IndexEntrySize = 24;
         private const int BatchSize = 32;
-        private static readonly TimeSpan BatchTimeout = TimeSpan.FromMilliseconds(50);
+        private static readonly TimeSpan BatchTimeout = TimeSpan.FromMilliseconds(300);
 
         private readonly IEventService _eventService;
         private readonly IFrameModelPoolService _frameModelPoolService;
@@ -194,6 +195,12 @@ namespace BalkenBlick.Services.Camera
         private async Task ProcessFramesAsync(CancellationToken cancellationToken)
         {
             var batch = new List<FrameModel?>(BatchSize);
+#if DEBUG
+            var rateWindowStart = Environment.TickCount64;
+            var persistedFramesInRateWindow = 0;
+            var batchesInRateWindow = 0;
+            var persistWorkMsInRateWindow = 0.0;
+#endif
 
             try
             {
@@ -246,11 +253,37 @@ namespace BalkenBlick.Services.Camera
                         }
                         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                         {
+                            System.Diagnostics.Debug.WriteLine(
+                                $"[PERSIST-TIMEOUT] {DateTime.Now:HH:mm:ss.fff} batch={batch.Count}");
                             break;
                         }
                     }
 
-                    await PersistBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+#if DEBUG
+                    var persistWorkStart = Stopwatch.GetTimestamp();
+#endif
+                    var persistedFrameCount = await PersistBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+#if DEBUG
+                    persistedFramesInRateWindow += persistedFrameCount;
+                    batchesInRateWindow++;
+                    persistWorkMsInRateWindow +=
+                        (Stopwatch.GetTimestamp() - persistWorkStart) * 1000.0 / Stopwatch.Frequency;
+
+                    var rateNow = Environment.TickCount64;
+                    var elapsedMs = rateNow - rateWindowStart;
+                    if (elapsedMs >= 1000)
+                    {
+                        var averageBatchMs = batchesInRateWindow == 0
+                            ? 0
+                            : persistWorkMsInRateWindow / batchesInRateWindow;
+                        Debug.WriteLine(
+                            $"[RATE][PERSIST] fps={persistedFramesInRateWindow * 1000.0 / elapsedMs:F1} total={HighestFrameNumber} batches={batchesInRateWindow} avgWriteMs={averageBatchMs:F1}");
+                        persistedFramesInRateWindow = 0;
+                        batchesInRateWindow = 0;
+                        persistWorkMsInRateWindow = 0;
+                        rateWindowStart = rateNow;
+                    }
+#endif
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -268,7 +301,7 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
-        private async Task PersistBatchAsync(
+        private async Task<int> PersistBatchAsync(
             List<FrameModel?> batch,
             CancellationToken cancellationToken)
         {
@@ -277,7 +310,7 @@ namespace BalkenBlick.Services.Camera
                 var eventPath = _eventService.CurrentEvent?.EventPath;
                 if (string.IsNullOrWhiteSpace(eventPath))
                 {
-                    return;
+                    return 0;
                 }
 
                 await _storageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -315,7 +348,7 @@ namespace BalkenBlick.Services.Camera
 
                     if (encodedFrames.Count == 0 || _dataStream is null || _indexStream is null)
                     {
-                        return;
+                        return 0;
                     }
 
                     var dataLength = 0;
@@ -377,6 +410,8 @@ namespace BalkenBlick.Services.Camera
                             dataBlockOffset += encodedFrame.JpegBytes.Length;
                         }
                     }
+
+                    return encodedFrames.Count;
                 }
                 finally
                 {

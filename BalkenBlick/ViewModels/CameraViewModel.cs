@@ -1,5 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using BalkenBlick.Hepers;
 using BalkenBlick.Models;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
@@ -7,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,15 +24,21 @@ namespace BalkenBlick.ViewModels
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
         private CancellationTokenSource? _loadFrameCts;
+        private long _nextTimelineRequestId;
+        private long _activeTimelineRequestId;
+        private int? _activeTimelineFrame;
         private bool _disposed;
 
         [ObservableProperty]
-        private WriteableBitmap? _UiBitmap;
+        private WriteableBitmap? _UiBitmap = EmbeddedImageHelper.LoadEmbeddedAsWriteableBitmap(
+            "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
         [ObservableProperty]
         private bool _isRecording;
         [ObservableProperty]
         private bool _isFollowTail;
 
+        [ObservableProperty]
+        private bool _isActiveCamera = false;
         [ObservableProperty]
         private string? _activeCameraDisplay = "Keine Kamera ausgewählt";
 
@@ -55,6 +63,14 @@ namespace BalkenBlick.ViewModels
 
         private void _cameraService_CameraChanged(object? sender, EventArgs e)
         {
+            if (_cameraService.ActiveCamera is null)
+            {
+                IsActiveCamera = false;
+            }
+            else
+            {
+                IsActiveCamera = true;
+            }
             ActiveCameraDisplay = _cameraService.ActiveCamera is { } cam
                 ? $"[{cam.Index}] {cam.Name}"
                 : "Keine Kamera ausgewählt";
@@ -72,6 +88,7 @@ namespace BalkenBlick.ViewModels
             else
             {
                 // Aufnahme stoppen 
+                _framePipelineService.StopAsync();
             }
         }
 
@@ -111,28 +128,46 @@ namespace BalkenBlick.ViewModels
             // Wenn die Änderung vom Code (Live-Modus) kam, NICHT von der Festplatte laden!
             if (_isProgrammaticChange) return;
 
+            var frameIndex = (int)value;
+            var requestId = ++_nextTimelineRequestId;
+            Debug.WriteLine(
+                $"[TIMELINE-REQUEST] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex}");
+
             // Sobald der User manuell scrollt/scrubbt, Follow Tail automatisch ausschalten,
             // damit die Ansicht in der Vergangenheit stehen bleibt und nicht zum Live-Bild springt.
             IsFollowTail = false;
 
             // Laufenden Ladevorgang vom vorherigen Slider-Schritt sofort abbrechen
-            _loadFrameCts?.Cancel();
-            _loadFrameCts?.Dispose();
+            if (_loadFrameCts is not null)
+            {
+                Debug.WriteLine(
+                    $"[TIMELINE-CANCEL] {DateTime.Now:HH:mm:ss.fff} id={_activeTimelineRequestId} frame={_activeTimelineFrame} replacedBy={requestId}");
+                _loadFrameCts.Cancel();
+                _loadFrameCts.Dispose();
+            }
+
             _loadFrameCts = new CancellationTokenSource();
+            _activeTimelineRequestId = requestId;
+            _activeTimelineFrame = frameIndex;
 
             // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service
-            _ = LoadFrameAsync((int)value, _loadFrameCts.Token);
+            _ = LoadFrameAsync(requestId, frameIndex, _loadFrameCts.Token);
         }
-        private async Task LoadFrameAsync(int frameIndex, CancellationToken token)
+        private async Task LoadFrameAsync(long requestId, int frameIndex, CancellationToken token)
         {
+            var stopwatch = Stopwatch.StartNew();
             try
             {
                 var newBitmap = await _displayService.GetFrameForIndexAsync(frameIndex, token);
+                Debug.WriteLine(
+                    $"[TIMELINE-LOADED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1} bitmap={(newBitmap is null ? "null" : "ok")}");
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (_disposed || token.IsCancellationRequested)
                     {
+                        Debug.WriteLine(
+                            $"[TIMELINE-DISCARDED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1} disposed={_disposed} canceled={token.IsCancellationRequested}");
                         newBitmap?.Dispose();
                         return;
                     }
@@ -141,10 +176,14 @@ namespace BalkenBlick.ViewModels
                     var oldBitmap = UiBitmap;
                     UiBitmap = newBitmap;
                     oldBitmap?.Dispose();
+                    Debug.WriteLine(
+                        $"[TIMELINE-SHOWN] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1}");
                 });
             }
             catch (OperationCanceledException)
             {
+                Debug.WriteLine(
+                    $"[TIMELINE-CANCELED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1}");
                 // Gewolltes Abbrechen beim schnellen Ziehen des Sliders -> ignorieren
             }
         }

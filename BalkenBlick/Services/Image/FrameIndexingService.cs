@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
 using System.Threading;
 using System.Threading.Channels;
@@ -84,6 +85,10 @@ namespace BalkenBlick.Services.Camera
 
         public async Task IndexingLoopAsync(CancellationToken cancellationToken)
         {
+#if DEBUG
+            var rateWindowStart = Environment.TickCount64;
+            var framesInRateWindow = 0;
+#endif
             while (!cancellationToken.IsCancellationRequested)
             {
                 while (await _frameChannelReader.WaitToReadAsync(cancellationToken))
@@ -100,6 +105,18 @@ namespace BalkenBlick.Services.Camera
                         await _displayServiceFrameChannelWriter.WriteAsync(frame, cancellationToken);
                         //await _ramBufferFrameChannelWriter.WriteAsync(frame, cancellationToken); TODO
                         await _persistanceFrameChannelWriter.WriteAsync(frame, cancellationToken);
+#if DEBUG
+                        framesInRateWindow++;
+                        var rateNow = Environment.TickCount64;
+                        var elapsedMs = rateNow - rateWindowStart;
+                        if (elapsedMs >= 1000)
+                        {
+                            Debug.WriteLine(
+                                $"[RATE][INDEX] fps={framesInRateWindow * 1000.0 / elapsedMs:F1} total={FrameNumber}");
+                            framesInRateWindow = 0;
+                            rateWindowStart = rateNow;
+                        }
+#endif
                     }
                 }
             }
