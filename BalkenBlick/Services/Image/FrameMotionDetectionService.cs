@@ -31,8 +31,8 @@ namespace BalkenBlick.Services.Camera
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
         //Konfigurationsvariablen
-        private const int PreRollFrameCount = 5; // Anzahl der Frames, die vor der Bewegungserkennung gespeichert werden sollen
-        private const int PostRollFrameCount = 5; // Anzahl der Frames, die nach der Bewegungserkennung gespeichert werden sollen
+        private const int PreRollFrameCount = 10; // Anzahl der Frames, die vor der Bewegungserkennung gespeichert werden sollen
+        private const int PostRollFrameCount = 10; // Anzahl der Frames, die nach der Bewegungserkennung gespeichert werden sollen später über service!
         
         // Puffer und Status Variablen
         private readonly Queue<FrameModel> _preRollFrameModelQueue = new Queue<FrameModel>();
