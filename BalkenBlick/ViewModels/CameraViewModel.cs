@@ -1,5 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using BalkenBlick.Models;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,8 +15,9 @@ namespace BalkenBlick.ViewModels
 {
     public partial class CameraViewModel : ObservableObject
     {
-        private readonly IFramePipelineSerivce _framePipelineSerivce;
-        private readonly IDisplayService _displayService; 
+        private readonly IFramePipelineSerivce _framePipelineService;
+        private readonly IDisplayService _displayService;
+        private readonly ICameraService _cameraService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -29,6 +31,9 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private bool _isFollowTail;
 
+        [ObservableProperty]
+        private string? _activeCameraDisplay = "Keine Kamera ausgewählt";
+
         // --- Timeline / Slider Propertys ---
         [ObservableProperty]
         private double _timelineMaximum;
@@ -36,13 +41,23 @@ namespace BalkenBlick.ViewModels
         private double _currentTimelinePosition;
 
         public CameraViewModel(
-            IFramePipelineSerivce framePipelineSerivce,
-            IDisplayService displayService)
+            IFramePipelineSerivce framePipelineService,
+            IDisplayService displayService,
+            ICameraService cameraService)
         {
-            _framePipelineSerivce = framePipelineSerivce;
+            _framePipelineService = framePipelineService;
             _displayService = displayService;
+            _cameraService = cameraService;
 
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
+            _cameraService.CameraChanged += _cameraService_CameraChanged;
+        }
+
+        private void _cameraService_CameraChanged(object? sender, EventArgs e)
+        {
+            ActiveCameraDisplay = _cameraService.ActiveCamera is { } cam
+                ? $"[{cam.Index}] {cam.Name}"
+                : "Keine Kamera ausgewählt";
         }
 
         /// <summary>
@@ -52,7 +67,7 @@ namespace BalkenBlick.ViewModels
         {
             if (value)
             {
-                _framePipelineSerivce.StartAsync();
+                _framePipelineService.StartAsync();
             }
             else
             {
@@ -76,7 +91,7 @@ namespace BalkenBlick.ViewModels
                 }
 
                 _isProgrammaticChange = true;
-                TimelineMaximum = (double)e.FrameNumber;
+                TimelineMaximum = (double?)e.FrameNumber ?? 0;
                 _isProgrammaticChange = false;
 
                 if (!IsFollowTail)

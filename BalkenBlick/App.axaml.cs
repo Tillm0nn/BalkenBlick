@@ -31,6 +31,7 @@ public partial class App : Application
 
         // Services registrieren
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
+        collection.AddSingleton<ICameraService, CameraService>();
         collection.AddSingleton<IEventService, EventService>();
         collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
@@ -123,6 +124,10 @@ public partial class App : Application
         collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();
+        collection.AddTransient<Func<CameraSelectorViewModel>>(sp =>
+            () => sp.GetRequiredService<CameraSelectorViewModel>());
+        collection.AddTransient<Func<CameraSettingsViewModel>>(sp =>
+            () => sp.GetRequiredService<CameraSettingsViewModel>());
 
 
         collection.AddSingleton<IDialogService>(sp =>

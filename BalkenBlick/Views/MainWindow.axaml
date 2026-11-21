@@ -96,7 +96,7 @@
                     <!-- 3. Rechtsbündige Elemente -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <TextBlock Text="{Binding CameraVm.TimelineMaximum}"/>
-                        <TextBlock Text="{Binding ActiveCameraDisplay}"/>
+                        <TextBlock Text="{Binding CameraVm.ActiveCameraDisplay}"/>
                         <TextBlock Text="{Binding EventSettingsVm.HasEventContext}"/>
                         <TextBlock Text="{Binding EventSettingsVm.CurrentEventNameDisplay}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>

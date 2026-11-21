@@ -1,22 +1,29 @@
 ﻿using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services.Settings;
+using DirectShowLib;
+using Microsoft.Extensions.Primitives;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.Services
 {
     public interface ICameraService
     {
-        CameraDeviceModel? CurrentCamera { get; } // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
+        CameraDeviceModel? ActiveCamera { get; } // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
+        Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default);
+        void SelectCamera(CameraDeviceModel camera);
         event EventHandler? CameraChanged;
     }
-    public class CameraService
+    public class CameraService : ICameraService
     {
         private readonly IAppSettingsService _appSettingsService;
-        public CameraDeviceModel? CurrentCamera { get; private set; }
+        public CameraDeviceModel? ActiveCamera { get; private set; }
         public event EventHandler? CameraChanged;
 
         public CameraService(IAppSettingsService appSettingsService) 
@@ -24,5 +31,37 @@ namespace BalkenBlick.Services
             _appSettingsService = appSettingsService;
         }
 
+        public async Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default)
+        {
+            var foundCameras = new List<CameraDeviceModel>();
+
+            DsDevice[] systemCameras = DsDevice.GetDevicesOfCat(FilterCategory.VideoInputDevice);
+
+            for (int i = 0; i < systemCameras.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var foundCamera = new CameraDeviceModel
+                {
+                    Index = i,
+                    Name = systemCameras[i].Name,
+                    DevicePath = systemCameras[i].DevicePath
+                    //TODO Auflösung und FrameRate abfragen
+                };
+
+                foundCameras.Add(foundCamera);
+            }
+            return foundCameras;
+        }
+
+        public void SelectCamera(CameraDeviceModel camera)
+        {
+            if (camera == null) 
+                return;
+
+            ActiveCamera = camera;
+            Debug.WriteLine($"Kamera gewählt: [{camera.Index}] {camera.Name} ({camera.Width}x{camera.Height}, {camera.Fps}, {camera.Codec})");
+            CameraChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

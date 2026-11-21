@@ -111,11 +111,11 @@ public partial class MainViewModel : ViewModelBase
     {
         if (ActiveCameraDetails == null)
         {
-            // Optional: Verhindern, wenn noch keine Kamera gewählt wurde
+            // Optional: Verhindern, wenn noch keine Kamera gewählt wurde TODO
             return;
         }
 
-        var popupViewModel = _cameraSelectorVmFactory();
+        var popupViewModel = _cameraSettingsVmFactory();
 
         await _dialogService.ShowDialogAsync(
             popupViewModel,
