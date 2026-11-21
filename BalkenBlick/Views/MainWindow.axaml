@@ -76,10 +76,15 @@
                             </ToggleButton.IsEnabled>
                             </ToggleButton>
                         <ToggleButton x:Name="RecordingToggleButton"
-                                      Content="Recording"
-                                      IsChecked="{Binding CameraVm.IsRecording}"
-                                      IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                      />
+                                      Content="{Binding CameraVm.RecordingButtonText}"
+                                      IsChecked="{Binding CameraVm.IsRecording}">
+                            <ToggleButton.IsEnabled>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="EventSettingsVm.HasEventContext" />
+                                    <Binding Path="CameraVm.IsRecordingTransitioning" Converter="{x:Static BoolConverters.Not}" />
+                                </MultiBinding>
+                            </ToggleButton.IsEnabled>
+                        </ToggleButton>
                         <ToggleButton x:Name="FollowTailToggleButton"
                                       Content="Follow Tail"
                                       IsChecked="{Binding CameraVm.IsFollowTail}"

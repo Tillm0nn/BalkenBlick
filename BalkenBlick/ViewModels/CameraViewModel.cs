@@ -23,6 +23,7 @@ namespace BalkenBlick.ViewModels
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
+        private bool _ignoreRecordingChange;
         private CancellationTokenSource? _loadFrameCts;
         private long _nextTimelineRequestId;
         private long _activeTimelineRequestId;
@@ -34,6 +35,10 @@ namespace BalkenBlick.ViewModels
             "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
         [ObservableProperty]
         private bool _isRecording;
+        [ObservableProperty]
+        private bool _isRecordingTransitioning;
+        [ObservableProperty]
+        private string _recordingButtonText = "Aufnahme starten";
         [ObservableProperty]
         private bool _isFollowTail;
 
@@ -81,14 +86,49 @@ namespace BalkenBlick.ViewModels
         /// </summary>
         partial void OnIsRecordingChanged(bool value)
         {
-            if (value)
+            if (!_ignoreRecordingChange)
             {
-                _framePipelineService.StartAsync();
+                _ = SetRecordingAsync(value);
             }
-            else
+        }
+
+        private async Task SetRecordingAsync(bool shouldRecord)
+        {
+            IsRecordingTransitioning = true;
+            RecordingButtonText = shouldRecord ? "Aufnahme startet…" : "Aufnahme stoppt…";
+
+            try
             {
-                // Aufnahme stoppen 
-                _framePipelineService.StopAsync();
+                if (shouldRecord)
+                {
+                    await _framePipelineService.StartAsync();
+                    RecordingButtonText = "Aufnahme stoppen";
+                }
+                else
+                {
+                    await _framePipelineService.StopAsync();
+                    RecordingButtonText = "Aufnahme starten";
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[RECORDING-ERROR] {ex}");
+
+                _ignoreRecordingChange = true;
+                try
+                {
+                    IsRecording = !shouldRecord;
+                }
+                finally
+                {
+                    _ignoreRecordingChange = false;
+                }
+
+                RecordingButtonText = "Aufnahmefehler";
+            }
+            finally
+            {
+                IsRecordingTransitioning = false;
             }
         }
 

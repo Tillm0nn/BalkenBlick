@@ -91,6 +91,11 @@ public class DisplayService : IDisplayService
         }
 
         cts.Dispose();
+
+        while (_liveFramesFromIndexingChannelReader.TryRead(out var pendingFrame))
+        {
+            _frameModelPoolService.ReturnFrameModel(pendingFrame);
+        }
     }
     public void Dispose()
     {

@@ -25,18 +25,21 @@ namespace BalkenBlick.Services.Camera
         private readonly ChannelWriter<FrameModel> _ramBufferFrameChannelWriter;
         private readonly ChannelWriter<FrameModel> _persistanceFrameChannelWriter;
         private readonly ChannelWriter<FrameModel> _displayServiceFrameChannelWriter;
+        private readonly IFrameModelPoolService _frameModelPoolService;
         private int FrameNumber = 0; // TODO vom Einlesen der DB setzen
 
         public FrameIndexingService(
             [FromKeyedServices("MotionToIndexing")] ChannelReader<FrameModel> frameChannelReader,
             [FromKeyedServices("IndexingToRamBuffer")] ChannelWriter<FrameModel> ramBufferFrameChannelWriter,
             [FromKeyedServices("IndexingToPersistance")] ChannelWriter<FrameModel> persistanceFrameChannelWriter,
-            [FromKeyedServices("IndexingToDisplay")] ChannelWriter<FrameModel> displayServiceFrameChannelWriter)
+            [FromKeyedServices("IndexingToDisplay")] ChannelWriter<FrameModel> displayServiceFrameChannelWriter,
+            IFrameModelPoolService frameModelPoolService)
         {
             _frameChannelReader = frameChannelReader;
             _ramBufferFrameChannelWriter = ramBufferFrameChannelWriter;
             _persistanceFrameChannelWriter = persistanceFrameChannelWriter;
             _displayServiceFrameChannelWriter = displayServiceFrameChannelWriter;
+            _frameModelPoolService = frameModelPoolService;
         }
 
         public Task StartAsync()
@@ -72,6 +75,11 @@ namespace BalkenBlick.Services.Camera
             }
 
             cts.Dispose();
+
+            while (_frameChannelReader.TryRead(out var pendingFrame))
+            {
+                _frameModelPoolService.ReturnFrameModel(pendingFrame);
+            }
         }
         public void Dispose()
         {

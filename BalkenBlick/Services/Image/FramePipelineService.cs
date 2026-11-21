@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Camera
@@ -20,6 +21,7 @@ namespace BalkenBlick.Services.Camera
         private readonly IFrameIndexingService _frameIndexingService;
         private readonly IFramePersistenceService _framePersistenceService;
         private readonly IDisplayService _DisplayService;
+        private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 
         public FramePipelineService(
             IFrameModelPoolService frameModelPoolService,
@@ -35,26 +37,45 @@ namespace BalkenBlick.Services.Camera
             _frameIndexingService = frameIndexingService;
             _framePersistenceService = framePersistanceSerivce;
             _DisplayService = displayService;
+
+
+            Debug.WriteLine("FrameModelPoolInitialize...");
+            _frameModelPoolService.InitializePoolAsync(1000); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
         }
 
         public async Task StartAsync()
         {
-            Debug.WriteLine("Starting FramePipelineService!");
-            await _frameModelPoolService.InitializePoolAsync(1000); // Später dynamisch zum Buffer und FrameRate oder über AppSettings nutzen
-            await _frameCaptureService.StartAsync();
-            await _frameMotionDetectionService.StartAsync();
-            await _frameIndexingService.StartAsync();
-            await _framePersistenceService.StartAsync();
-            await _DisplayService.StartAsync();
+            await _lifecycleGate.WaitAsync();
+            try
+            {
+                Debug.WriteLine("Starting FramePipelineService!");
+                await _frameCaptureService.StartAsync();
+                await _frameMotionDetectionService.StartAsync();
+                await _frameIndexingService.StartAsync();
+                await _framePersistenceService.StartAsync();
+                await _DisplayService.StartAsync();
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
         }
 
         public async Task StopAsync()
         {
-            await _frameCaptureService.StopAsync();
-            await _frameMotionDetectionService.StopAsync();
-            await _frameIndexingService.StopAsync();
-            await _framePersistenceService.StopAsync();
-            await _DisplayService.StopAsync();
+            await _lifecycleGate.WaitAsync();
+            try
+            {
+                await _frameCaptureService.StopAsync();
+                await _frameMotionDetectionService.StopAsync();
+                await _frameIndexingService.StopAsync();
+                await _framePersistenceService.StopAsync();
+                await _DisplayService.StopAsync();
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
         }
     }
 }

@@ -102,6 +102,12 @@ namespace BalkenBlick.Services.Camera
             {
                 _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
             }
+
+            while (_frameChannelReader.TryRead(out var pendingFrame))
+            {
+                _frameModelPoolService.ReturnFrameModel(pendingFrame);
+            }
+
             _postRollCounter = 0;
         }
 
@@ -219,8 +225,8 @@ namespace BalkenBlick.Services.Camera
             int motionPixels = Cv2.CountNonZero(_binaryMask);
 
             // Schwellenwert 
-            //return motionPixels > _appSettingsService.CurrentSettings.MotionPixelThreshold;
-            return true; //TEMP TODO MAKES ALL FRAMES MOTION FRAMES
+            return motionPixels > _appSettingsService.CurrentSettings.MotionPixelThreshold;
+            //return true; //  MAKES ALL FRAMES MOTION FRAMES
         }
     }
     

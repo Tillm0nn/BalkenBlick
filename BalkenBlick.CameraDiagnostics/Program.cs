@@ -5,8 +5,9 @@ using System.Runtime.InteropServices;
 
 internal static class Program
 {
-    private const int DefaultCameraIndex = 1;
-    private const int DefaultTestSeconds = 5;
+    private const int DefaultCameraIndex = 0;
+    private const int DefaultTestSeconds = 10;
+    private const bool IncludeMsMf = false;
 
     private static int Main(string[] args)
     {
@@ -22,11 +23,32 @@ internal static class Program
 
         ListDirectShowDevicesAndModes(cameraIndex);
 
-        Console.WriteLine("\n=== OpenCV capture tests ===");
-        TestOpenCvBackend(cameraIndex, VideoCaptureAPIs.DSHOW, "DSHOW", testSeconds);
-        TestOpenCvBackend(cameraIndex, VideoCaptureAPIs.MSMF, "MSMF", testSeconds);
+        var modes = new (string Name, int Width, int Height, int? Fps, string FourCc)[]
+        {
+            ("VGA-120-requested", 640, 480, 120, "MJPG"),
+            ("VGA-FPS-default", 640, 480, null, "MJPG")
+        };
+        var backends = new (VideoCaptureAPIs Api, string Name)[]
+        {
+            (VideoCaptureAPIs.DSHOW, "DSHOW"),
+            ((VideoCaptureAPIs)1410, "WINRT"),
+            (VideoCaptureAPIs.ANY, "ANY")
+        };
+        if (IncludeMsMf)
+        {
+            backends = backends.Append((VideoCaptureAPIs.MSMF, "MSMF")).ToArray();
+        }
 
-        Console.WriteLine("\nDone. Compare measured FPS and average Read time for both backends.");
+        Console.WriteLine("\n=== OpenCV capture mode matrix ===");
+        foreach (var backend in backends)
+        {
+            foreach (var mode in modes)
+            {
+                TestOpenCvMode(cameraIndex, backend.Api, backend.Name, mode, testSeconds);
+            }
+        }
+
+        Console.WriteLine("\nDone. Compare throughput-only and pixel-analysis results for each FPS configuration.");
         return 0;
     }
 
@@ -173,13 +195,31 @@ internal static class Program
         return (width, height, fps);
     }
 
-    private static void TestOpenCvBackend(
+    private static void TestOpenCvMode(
         int cameraIndex,
         VideoCaptureAPIs backend,
         string backendName,
+        (string Name, int Width, int Height, int? Fps, string FourCc) mode,
         int testSeconds)
     {
-        Console.WriteLine($"\n--- {backendName}, camera index {cameraIndex} ---");
+        Console.WriteLine(
+            $"\n--- {backendName}, camera {cameraIndex}, {mode.Name}, " +
+            $"{mode.Width}x{mode.Height}@{mode.Fps?.ToString() ?? "backend default"} {mode.FourCc} ---");
+
+        TestOpenCvConfiguration(cameraIndex, backend, backendName, mode, "auto", null, testSeconds);
+        TestOpenCvConfiguration(cameraIndex, backend, backendName, mode, "manual-1/128s", -7, testSeconds);
+    }
+
+    private static void TestOpenCvConfiguration(
+        int cameraIndex,
+        VideoCaptureAPIs backend,
+        string backendName,
+        (string Name, int Width, int Height, int? Fps, string FourCc) mode,
+        string exposureMode,
+        double? exposureValue,
+        int testSeconds)
+    {
+        Console.WriteLine($"Exposure test: {backendName}/{exposureMode}");
 
         try
         {
@@ -190,83 +230,178 @@ internal static class Program
                 return;
             }
 
-            var fourcc = VideoWriter.FourCC('M', 'J', 'P', 'G');
+            var fourcc = VideoWriter.FourCC(mode.FourCc[0], mode.FourCc[1], mode.FourCc[2], mode.FourCc[3]);
+            var setWidth = capture.Set(VideoCaptureProperties.FrameWidth, mode.Width);
+            var setHeight = capture.Set(VideoCaptureProperties.FrameHeight, mode.Height);
+            var setFps = mode.Fps.HasValue
+                ? capture.Set(VideoCaptureProperties.Fps, mode.Fps.Value)
+                : (bool?)null;
             var setFourcc = capture.Set(VideoCaptureProperties.FourCC, fourcc);
-            var setWidth = capture.Set(VideoCaptureProperties.FrameWidth, 640);
-            var setHeight = capture.Set(VideoCaptureProperties.FrameHeight, 480);
-            var setFps = capture.Set(VideoCaptureProperties.Fps, 120);
+            var setAutoExposure = capture.Set(
+                VideoCaptureProperties.AutoExposure,
+                exposureValue.HasValue ? 0.25 : 0.75);
+            var setExposure = exposureValue.HasValue
+                ? capture.Set(VideoCaptureProperties.Exposure, exposureValue.Value)
+                : (bool?)null;
 
             Console.WriteLine(
-                "Requested format: 640x480, 120 FPS, MJPEG (MJPG)\n" +
-                $"Backend accepted requests: MJPG={FormatSetResult(setFourcc)}, " +
+                $"Requested format: {mode.Width}x{mode.Height}, " +
+                $"FPS={(mode.Fps?.ToString() ?? "not set")}, {mode.FourCc}\n" +
+                $"Backend accepted requests: {mode.FourCc}={FormatSetResult(setFourcc)}, " +
                 $"width={FormatSetResult(setWidth)}, height={FormatSetResult(setHeight)}, " +
-                $"fps={FormatSetResult(setFps)}");
+                $"fps={(setFps.HasValue ? FormatSetResult(setFps.Value) : "not set")}, " +
+                $"autoExposure={FormatSetResult(setAutoExposure)}, " +
+                $"exposure={(setExposure.HasValue ? FormatSetResult(setExposure.Value) : "not set")}");
 
             var reportedWidth = capture.Get(VideoCaptureProperties.FrameWidth);
             var reportedHeight = capture.Get(VideoCaptureProperties.FrameHeight);
             var reportedFps = capture.Get(VideoCaptureProperties.Fps);
             var reportedFourCc = capture.Get(VideoCaptureProperties.FourCC);
+            var reportedAutoExposure = capture.Get(VideoCaptureProperties.AutoExposure);
+            var reportedExposure = capture.Get(VideoCaptureProperties.Exposure);
             Console.WriteLine(
                 $"Backend-reported mode: {reportedWidth:F0}x{reportedHeight:F0} @ {reportedFps:F2} FPS\n" +
-                $"Backend-reported FourCC: {DescribeFourCc(reportedFourCc)}");
+                $"Backend-reported FourCC: {DescribeFourCc(reportedFourCc)}\n" +
+                $"Backend-reported AutoExposure={reportedAutoExposure:F3}, Exposure={reportedExposure:F3}");
 
-            if (backend == VideoCaptureAPIs.MSMF)
+            using (var warmupFrame = new Mat())
             {
-                Console.WriteLine(
-                    "Hinweis: MSMF liefert über OpenCV häufig keinen echten Kamerasubtype über " +
-                    "CAP_PROP_FOURCC. Der MSMF-FourCC-Wert ist deshalb nur ein Backendwert; " +
-                    "die gemessene Read-Rate ist für diesen Test die verlässliche Aussage.");
-            }
-
-            using var frame = new Mat();
-            var snapshotPath = Path.Combine(
-                Path.GetTempPath(),
-                $"BalkenBlick-{backendName}-camera-{cameraIndex}.jpg");
-            if (capture.Read(frame) && !frame.Empty())
-            {
-                if (Cv2.ImWrite(snapshotPath, frame))
+                for (var i = 0; i < 10; i++)
                 {
-                    Console.WriteLine($"Index-verification snapshot: {snapshotPath}");
-                }
-                else
-                {
-                    Console.WriteLine("Could not save the index-verification snapshot.");
-                }
-            }
-            else
-            {
-                Console.WriteLine("Could not read a frame for index verification.");
-            }
-
-            var elapsed = Stopwatch.StartNew();
-            long successfulFrames = 0;
-            long readCalls = 0;
-            double readTimeMs = 0;
-
-            while (elapsed.Elapsed < TimeSpan.FromSeconds(testSeconds))
-            {
-                var readStart = Stopwatch.GetTimestamp();
-                var readOk = capture.Read(frame);
-                readTimeMs +=
-                    (Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency;
-                readCalls++;
-
-                if (readOk && !frame.Empty())
-                {
-                    successfulFrames++;
+                    if (!capture.Read(warmupFrame) || warmupFrame.Empty())
+                    {
+                        break;
+                    }
                 }
             }
 
-            elapsed.Stop();
-            Console.WriteLine(
-                $"Measured: {successfulFrames / elapsed.Elapsed.TotalSeconds:F2} FPS, " +
-                $"avg Read={readTimeMs / Math.Max(1, readCalls):F2} ms, " +
-                $"empty/failed reads={readCalls - successfulFrames}");
+            RunThroughputOnly(capture, testSeconds);
+            RunPixelComparison(capture, testSeconds);
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Backend test failed: {ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private static void RunThroughputOnly(VideoCapture capture, int testSeconds)
+    {
+        using var frame = new Mat();
+        long successfulFrames = 0;
+        long readCalls = 0;
+        var readDurationsMs = new List<double>();
+        var elapsed = Stopwatch.StartNew();
+
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(testSeconds))
+        {
+            var readStart = Stopwatch.GetTimestamp();
+            var readOk = capture.Read(frame);
+            readDurationsMs.Add((Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency);
+            readCalls++;
+            if (readOk && !frame.Empty())
+            {
+                successfulFrames++;
+            }
+        }
+
+        elapsed.Stop();
+        Console.WriteLine(
+            $"Throughput only (no pixel comparison): {successfulFrames / elapsed.Elapsed.TotalSeconds:F2} FPS, " +
+            $"Read {FormatTiming(readDurationsMs)}, empty/failed reads={readCalls - successfulFrames}");
+    }
+
+    private static void RunPixelComparison(VideoCapture capture, int testSeconds)
+    {
+        using var frame = new Mat();
+        using var difference = new Mat();
+        Mat? previousFrame = null;
+        long successfulFrames = 0;
+        long readCalls = 0;
+        long comparableFramePairs = 0;
+        long identicalFramePairs = 0;
+        long differentTransitions = 0;
+        var readDurationsMs = new List<double>();
+        double cloneTimeMs = 0;
+        double compareTimeMs = 0;
+        long cloneCount = 0;
+        var elapsed = Stopwatch.StartNew();
+
+        try
+        {
+            while (elapsed.Elapsed < TimeSpan.FromSeconds(testSeconds))
+            {
+                var readStart = Stopwatch.GetTimestamp();
+                var readOk = capture.Read(frame);
+                readDurationsMs.Add((Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency);
+                readCalls++;
+
+                if (readOk && !frame.Empty())
+                {
+                    successfulFrames++;
+                    var cloneStart = Stopwatch.GetTimestamp();
+                    var currentFrame = frame.Clone();
+                    cloneTimeMs += (Stopwatch.GetTimestamp() - cloneStart) * 1000.0 / Stopwatch.Frequency;
+                    cloneCount++;
+
+                    if (previousFrame is not null &&
+                        previousFrame.Size() == currentFrame.Size() &&
+                        previousFrame.Type() == currentFrame.Type())
+                    {
+                        var compareStart = Stopwatch.GetTimestamp();
+                        Cv2.Absdiff(currentFrame, previousFrame, difference);
+                        using var singleChannelDifference = difference.Reshape(1);
+                        if (Cv2.CountNonZero(singleChannelDifference) == 0)
+                        {
+                            identicalFramePairs++;
+                        }
+                        else
+                        {
+                            differentTransitions++;
+                        }
+
+                        compareTimeMs += (Stopwatch.GetTimestamp() - compareStart) * 1000.0 / Stopwatch.Frequency;
+                        comparableFramePairs++;
+                    }
+
+                    previousFrame?.Dispose();
+                    previousFrame = currentFrame;
+                }
+                else
+                {
+                    previousFrame?.Dispose();
+                    previousFrame = null;
+                }
+            }
+        }
+        finally
+        {
+            previousFrame?.Dispose();
+        }
+
+        elapsed.Stop();
+        Console.WriteLine(
+            $"Pixel analysis: {successfulFrames / elapsed.Elapsed.TotalSeconds:F2} FPS, " +
+            $"successful reads={successfulFrames}, failed/empty={readCalls - successfulFrames}, " +
+            $"pairs={comparableFramePairs}, identical={identicalFramePairs}, " +
+            $"different transitions/s={differentTransitions / elapsed.Elapsed.TotalSeconds:F2}");
+        Console.WriteLine(
+            $"Timings: Read {FormatTiming(readDurationsMs)}, " +
+            $"Clone avg={cloneTimeMs / Math.Max(1, cloneCount):F3} ms ({cloneCount} clones), " +
+            $"pixel compare avg={compareTimeMs / Math.Max(1, comparableFramePairs):F3} ms " +
+            $"({comparableFramePairs} pairs)");
+    }
+
+    private static string FormatTiming(List<double> durationsMs)
+    {
+        if (durationsMs.Count == 0)
+        {
+            return "avg/min/max/p95=unavailable";
+        }
+
+        var sorted = durationsMs.Order().ToArray();
+        var average = durationsMs.Average();
+        var p95 = sorted[(int)Math.Ceiling(sorted.Length * 0.95) - 1];
+        return $"avg={average:F3} ms, min={sorted[0]:F3} ms, max={sorted[^1]:F3} ms, p95={p95:F3} ms";
     }
 
     private static string FourCcToString(double value)
@@ -287,7 +422,6 @@ internal static class Program
         var name = code switch
         {
             0x47504A4D => "MJPG (Motion-JPEG)",
-            0x32595559 => "YUY2 (unkomprimiertes YUV 4:2:2)",
             0x00000000 => "nicht verfügbar",
             _ => "unbekanntes Format"
         };
@@ -300,11 +434,6 @@ internal static class Program
         if (subtype == new Guid("47504A4D-0000-0010-8000-00AA00389B71"))
         {
             return "MJPEG / Motion-JPEG (GUID " + subtype + ")";
-        }
-
-        if (subtype == new Guid("32595559-0000-0010-8000-00AA00389B71"))
-        {
-            return "YUY2 / unkomprimiertes YUV 4:2:2 (GUID " + subtype + ")";
         }
 
         return $"unbekannt (GUID {subtype})";

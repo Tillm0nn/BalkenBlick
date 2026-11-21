@@ -28,6 +28,7 @@ namespace BalkenBlick.Services.Camera
 
         private CancellationTokenSource? _cts;
         private Task? _loopTask;
+        private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
 
         private bool _disposed;
         private VideoCapture? _capture; 
@@ -40,7 +41,7 @@ namespace BalkenBlick.Services.Camera
 
             _cameraDeviceModel = new CameraDeviceModel
             {
-                Index = 1,
+                Index = 0,
                 Width = 640,
                 Height = 480,
                 Fps = 120.0,
@@ -48,47 +49,70 @@ namespace BalkenBlick.Services.Camera
             };
         }
 
-        public Task StartAsync()
+        public async Task StartAsync()
         {
-            ThrowIfDisposed();
-            if (_cts != null)
+            await _lifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
             {
-                return Task.CompletedTask;
-            }
+                ThrowIfDisposed();
+                if (_cts != null)
+                {
+                    return;
+                }
 
-            _cts = new CancellationTokenSource();
-            _loopTask = Task.Run(() => CaptureLoopAsync(_cts.Token), _cts.Token);
-            return Task.CompletedTask;
+                var cts = new CancellationTokenSource();
+                _cts = cts;
+                _loopTask = Task.Run(() => CaptureLoopAsync(cts.Token), cts.Token);
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
         }
 
         public async Task StopAsync()
         {
-            if (_cts == null)
+            await _lifecycleGate.WaitAsync().ConfigureAwait(false);
+            try
             {
-                return;
-            }
+                var cts = _cts;
+                var loopTask = _loopTask;
+                if (cts == null)
+                {
+                    return;
+                }
 
-            var cts = _cts;
-            var loopTask = _loopTask;
+                _cts = null;
+                _loopTask = null;
 
-            _cts = null;
-            _loopTask = null;
+                cts.Cancel();
 
-            cts.Cancel();
-
-            if (loopTask != null)
-            {
                 try
                 {
-                    await loopTask.ConfigureAwait(false);
+                    if (loopTask != null)
+                    {
+                        try
+                        {
+                            await loopTask.ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Reguläres Beenden bei Abbruch
+                        }
+                    }
                 }
-                catch (OperationCanceledException)
+                finally
                 {
-                    // Reguläres Beenden bei Abbruch
+                    _capture?.Dispose();
+                    _capture = null;
+                    cts.Dispose();
                 }
             }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
 
-            cts.Dispose();
         }
 
         public void Dispose()
@@ -117,23 +141,22 @@ namespace BalkenBlick.Services.Camera
                 Debug.WriteLine("-----------------------------------");
             }
 
-            var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? VideoCaptureAPIs.MSMF : VideoCaptureAPIs.ANY;
+            var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? VideoCaptureAPIs.DSHOW : VideoCaptureAPIs.ANY;
             _capture = new VideoCapture(_cameraDeviceModel.Index, api);
-            _capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC(_cameraDeviceModel.Codec[0], _cameraDeviceModel.Codec[1], _cameraDeviceModel.Codec[2], _cameraDeviceModel.Codec[3]));
-            _capture.Set(VideoCaptureProperties.FrameWidth, _cameraDeviceModel.Width);
-            _capture.Set(VideoCaptureProperties.FrameHeight, _cameraDeviceModel.Height);
-            _capture.Set(VideoCaptureProperties.Fps, _cameraDeviceModel.Fps);
-
-            double actualWidth = _capture.Get(VideoCaptureProperties.FrameWidth);
-            double actualHeight = _capture.Get(VideoCaptureProperties.FrameHeight);
-            double actualFps = _capture.Get(VideoCaptureProperties.Fps);
-            Debug.WriteLine($"Tatsächliche Einstellungen: {actualWidth}x{actualHeight} @ {actualFps} FPS");
-
             if (!_capture.IsOpened())
             {
                 throw new InvalidOperationException($"Kamera mit Index {_cameraDeviceModel.Index} konnte nicht geöffnet werden.");
             }
 
+            _capture.Set(VideoCaptureProperties.FrameWidth, _cameraDeviceModel.Width);
+            _capture.Set(VideoCaptureProperties.FrameHeight, _cameraDeviceModel.Height);
+            _capture.Set(VideoCaptureProperties.Fps, _cameraDeviceModel.Fps);
+            _capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC(_cameraDeviceModel.Codec[0], _cameraDeviceModel.Codec[1], _cameraDeviceModel.Codec[2], _cameraDeviceModel.Codec[3]));
+
+            double actualWidth = _capture.Get(VideoCaptureProperties.FrameWidth);
+            double actualHeight = _capture.Get(VideoCaptureProperties.FrameHeight);
+            double actualFps = _capture.Get(VideoCaptureProperties.Fps);
+            Debug.WriteLine($"Tatsächliche Einstellungen: {actualWidth}x{actualHeight} @ {actualFps} FPS");
 
             Debug.WriteLine($"Video Capture gestartet");
 
@@ -152,7 +175,16 @@ namespace BalkenBlick.Services.Camera
 #if DEBUG
                 var readStart = Stopwatch.GetTimestamp();
 #endif
+                var readSucceeded = _capture.Read(frameModel.Mat);
+#if DEBUG
+                if (!readSucceeded)
+                {
+                    Debug.WriteLine(
+                        $"[FRAME-READ-FAIL] nextCapture={CaptureNumber + 1} matEmpty={frameModel.Mat.Empty()}");
+                }
+#else
                 _capture.Read(frameModel.Mat);
+#endif
 #if DEBUG
                 readCallsInRateWindow++;
                 readTimeMsInRateWindow +=
