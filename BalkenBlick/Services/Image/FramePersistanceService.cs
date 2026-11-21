@@ -277,7 +277,7 @@ namespace BalkenBlick.Services.Camera
                             ? 0
                             : persistWorkMsInRateWindow / batchesInRateWindow;
                         Debug.WriteLine(
-                            $"[RATE][PERSIST] fps={persistedFramesInRateWindow * 1000.0 / elapsedMs:F1} total={HighestFrameNumber} batches={batchesInRateWindow} avgWriteMs={averageBatchMs:F1}");
+                            $"[RATE][PERSIST] fps={persistedFramesInRateWindow * 1000.0 / elapsedMs:F1} total={HighestFrameNumber} batches={batchesInRateWindow} avgWriteMs={averageBatchMs:F1} {_dataStream?.Length}");
                         persistedFramesInRateWindow = 0;
                         batchesInRateWindow = 0;
                         persistWorkMsInRateWindow = 0;

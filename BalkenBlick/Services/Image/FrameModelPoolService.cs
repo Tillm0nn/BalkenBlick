@@ -50,8 +50,7 @@ namespace BalkenBlick.Services.Camera
         /// <param name="model">Das FrameModel, das zurückgegeben werden soll.</param>
         public void ReturnFrameModel(FrameModel model)
         {
-            model.Release();
-            if (model.refCount == 0)
+            if (model.Release() == 0)
             {
                 model.Reset();
                 frameModelPool.Add(model);

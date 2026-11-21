@@ -117,7 +117,7 @@ namespace BalkenBlick.Services.Camera
                 Debug.WriteLine("-----------------------------------");
             }
 
-            var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? VideoCaptureAPIs.DSHOW : VideoCaptureAPIs.ANY;
+            var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? VideoCaptureAPIs.MSMF : VideoCaptureAPIs.ANY;
             _capture = new VideoCapture(_cameraDeviceModel.Index, api);
             _capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC(_cameraDeviceModel.Codec[0], _cameraDeviceModel.Codec[1], _cameraDeviceModel.Codec[2], _cameraDeviceModel.Codec[3]));
             _capture.Set(VideoCaptureProperties.FrameWidth, _cameraDeviceModel.Width);

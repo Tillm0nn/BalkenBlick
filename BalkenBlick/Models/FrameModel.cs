@@ -27,9 +27,9 @@ namespace BalkenBlick.Models
         /// <summary>
         /// Verringet den Referenzzähler threadsicher um 1, wenn niemand mehr auf das Frame verweist, wird es dem Pool zurückgegeben.
         /// </summary>
-        public void Release()
+        public int Release()
         {
-            Interlocked.Decrement(ref refCount);
+            return Interlocked.Decrement(ref refCount);
         }
 
         public void Reset()
