@@ -17,7 +17,7 @@
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Margin" Value="2"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Padding" Value="10,4"/> 
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
@@ -37,8 +37,7 @@
     <DockPanel>
         <!-- Menüleiste oben -->
         <Menu DockPanel.Dock="Top" Background="LightGray">
-            <MenuItem Header="Event"
-                      IsEnabled="{Binding !CameraVm.IsPreviewActive}">
+            <MenuItem Header="Event">
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
                 <MenuItem Header="Öffnen"
                           Command="{Binding EventSettingsVm.OpenEventCommand}"
@@ -59,11 +58,11 @@
 
         <!-- Application main, none attriube = fill -->
         <DockPanel>
-            <Border DockPanel.Dock="Top"
-                    Background="#FFE5E5"
-                    Padding="8,4"
+            <Border DockPanel.Dock="Top" 
+                    Background="#FFE5E5" 
+                    Padding="8,4" 
                     Height="40">
-
+        
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -82,7 +81,7 @@
                                     <Binding Path="CameraVm.IsActiveCamera" />
                                 </MultiBinding>
                             </ToggleButton.IsEnabled>
-                        </ToggleButton>
+                            </ToggleButton>
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="{Binding CameraVm.RecordingButtonText}"
                                       IsChecked="{Binding CameraVm.IsRecording}">
@@ -120,16 +119,16 @@
                     </StackPanel>
                 </Grid>
             </Border>
-
+            
             <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="0">
                 <!-- Grid mit zwei Zeilen (* = nimmt jeweils die Hälfte des verfügbaren Platzes ein) -->
                 <Grid RowDefinitions="*,*">
-
+                    
                     <!-- 1. Sektion: Athleten (Zeile 0) -->
                     <Border Grid.Row="0" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,0,0,4">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Athleten" FontWeight="Bold" Margin="0,0,0,4" />
-
+                            
                             <!-- Buttons nach unten oder oben docken, damit das DataGrid den restlichen Platz füllt -->
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
                                 <Button Content="Neu"
@@ -141,7 +140,7 @@
                                         Command="{Binding AthleteVm.DeleteSelectedAthleteCommand}"
                                         Classes="Bordered"
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                        />
+                                        />    
                             </StackPanel>
 
                             <!-- DataGrid füllt den verbleibenden Platz in dieser Sektion -->
@@ -166,7 +165,7 @@
                     <Border Grid.Row="1" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,4,0,0">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
-
+                            
                             <Button DockPanel.Dock="Bottom"
                                     Content="Löschen" Classes="Bordered"
                                     HorizontalAlignment="Left"
@@ -195,173 +194,27 @@
             <!-- Haupt-Anzeigebereich für Kamera und Timeline -->
             <Border Grid.Row="1" Background="#F2F2F2" CornerRadius="0" ClipToBounds="True" MinHeight="400">
                 <DockPanel>
-
+                    
                     <!-- Timeline-Slider am unteren Rand der Kamera-Ansicht -->
-                    <Grid DockPanel.Dock="Bottom"
-                          Background="#E0E0E0"
-                          Height="40"
+                    <Grid DockPanel.Dock="Bottom" 
+                          Background="#E0E0E0" 
+                          Height="40" 
                           IsVisible="{Binding CameraVm, Converter={x:Static ObjectConverters.IsNotNull}}">
 
                         <Slider Minimum="0"
-                                Maximum="{Binding CameraVm.TimelineMaximum}"
-                                Value="{Binding CameraVm.CurrentTimelinePosition}"
-                                IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                TickFrequency="1"
-                                IsSnapToTickEnabled="True"
-                                VerticalAlignment="Center"/>
+                            Maximum="{Binding CameraVm.TimelineMaximum}"
+                            Value="{Binding CameraVm.CurrentTimelinePosition}"
+                            IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
-                    <Grid>
-                        <Image x:Name="CameraImage"
-                               Source="{Binding CameraVm.UiBitmap}"
-                               Stretch="Uniform"
-                               RenderTransformOrigin="50%,50%"
-                               PointerPressed="OnImagePointerPressed"
-                               PointerMoved="OnImagePointerMoved"
-                               PointerReleased="OnImagePointerReleased"
-                               PointerWheelChanged="OnImagePointerWheelChanged">
-                            <Image.RenderTransform>
-                                <TransformGroup>
-                                    <ScaleTransform ScaleX="{Binding CameraVm.ZoomFactor}"
-                                                    ScaleY="{Binding CameraVm.ZoomFactor}" />
-                                    <TranslateTransform Y="{Binding CameraVm.VerticalPanOffset}" />
-                                </TransformGroup>
-                            </Image.RenderTransform>
-                        </Image>
-
-                        <Border Width="1"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Stretch"
-                                Background="#FFFF0000"
-                                IsHitTestVisible="False" />
-
-                        <!-- Status-Badge oben links: nur sichtbar, wenn nicht leer -->
-                        <Border HorizontalAlignment="Left"
-                                VerticalAlignment="Top"
-                                Margin="12"
-                                Padding="10,5"
-                                CornerRadius="6"
-                                Background="#F2F3F5"
-                                BorderBrush="#C8CED6"
-                                BorderThickness="1"
-                                IsVisible="{Binding CameraVm.CameraControlStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <TextBlock Text="{Binding CameraVm.CameraControlStatus}"
-                                       Foreground="#1F2937"
-                                       FontSize="12"
-                                       FontWeight="Medium" />
-                        </Border>
-
-                        <!-- Zoom unten links -->
-                        <Border HorizontalAlignment="Left"
-                                VerticalAlignment="Bottom"
-                                Margin="12"
-                                Padding="4"
-                                CornerRadius="8"
-                                Background="#F2F3F5"
-                                BorderBrush="#C8CED6"
-                                BorderThickness="1">
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="3"
-                                        VerticalAlignment="Center">
-                                <Button Content="−"
-                                        Command="{Binding CameraVm.ZoomOutCommand}"
-                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                        Width="30"
-                                        Height="28"
-                                        Padding="0"
-                                        Background="#E4E7EC"
-                                        BorderBrush="#C8CED6"
-                                        BorderThickness="1"
-                                        Foreground="#1F2937"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        FontSize="15"
-                                        CornerRadius="6" />
-
-                                <TextBlock Text="{Binding CameraVm.ZoomFactor, StringFormat={}{0:0.0}×}"
-                                           IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                           Foreground="#111827"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           MinWidth="44"
-                                           TextAlignment="Center"
-                                           VerticalAlignment="Center" />
-
-                                <Button Content="+"
-                                        Command="{Binding CameraVm.ZoomInCommand}"
-                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                        Width="30"
-                                        Height="28"
-                                        Padding="0"
-                                        Background="#E4E7EC"
-                                        BorderBrush="#C8CED6"
-                                        BorderThickness="1"
-                                        Foreground="#1F2937"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        FontSize="15"
-                                        CornerRadius="6" />
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Exposure oben rechts -->
-                        <Border HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                Margin="12"
-                                Padding="4"
-                                CornerRadius="8"
-                                Background="#F2F3F5"
-                                BorderBrush="#C8CED6"
-                                BorderThickness="1"
-                                IsEnabled="{Binding CameraVm.IsActiveCamera}">
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="3"
-                                        VerticalAlignment="Center">
-                                <Button Content="−"
-                                        Command="{Binding CameraVm.DecreaseExposureCommand}"
-                                        Width="30"
-                                        Height="28"
-                                        Padding="0"
-                                        Background="#E4E7EC"
-                                        BorderBrush="#C8CED6"
-                                        BorderThickness="1"
-                                        Foreground="#1F2937"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        FontSize="15"
-                                        CornerRadius="6" />
-
-                                <Button Content="+"
-                                        Command="{Binding CameraVm.IncreaseExposureCommand}"
-                                        Width="30"
-                                        Height="28"
-                                        Padding="0"
-                                        Background="#E4E7EC"
-                                        BorderBrush="#C8CED6"
-                                        BorderThickness="1"
-                                        Foreground="#1F2937"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        FontSize="15"
-                                        CornerRadius="6" />
-
-                                <Button Content="Auto"
-                                        Command="{Binding CameraVm.ResetAutoExposureCommand}"
-                                        Height="28"
-                                        Padding="10,0"
-                                        Background="#E4E7EC"
-                                        BorderBrush="#C8CED6"
-                                        BorderThickness="1"
-                                        Foreground="#1F2937"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        FontSize="11"
-                                        FontWeight="SemiBold"
-                                        CornerRadius="6" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
+                    <Image Source="{Binding CameraVm.UiBitmap}"
+                           Stretch="Uniform"
+                           PointerWheelChanged="OnImagePointerWheelChanged"/>
+                    
                 </DockPanel>
             </Border>
         </DockPanel>

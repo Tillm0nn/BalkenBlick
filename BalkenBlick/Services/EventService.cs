@@ -56,7 +56,6 @@ namespace BalkenBlick.Services
             };
 
             Directory.CreateDirectory(eventPath);
-            Debug.WriteLine($"Create Directory {eventPath}");
             Directory.CreateDirectory(Path.Combine(eventPath, "Attempt-Export"));
 
             HasEventContext = true;

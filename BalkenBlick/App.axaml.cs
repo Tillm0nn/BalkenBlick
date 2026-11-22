@@ -44,8 +44,6 @@ public partial class App : Application
         collection.AddSingleton<IFrameCaptureService, FrameCaptureService>(); // DECOY
         collection.AddSingleton<ICameraPreviewService>(sp =>
             (ICameraPreviewService)sp.GetRequiredService<IFrameCaptureService>());
-        collection.AddSingleton<ICameraControlService>(sp =>
-            (ICameraControlService)sp.GetRequiredService<IFrameCaptureService>());
         //Channel von FrameCaptureService zu FrameMotionDetectionService
         collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToMotion", (sp, key) =>
             Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
@@ -124,6 +122,9 @@ public partial class App : Application
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteViewModel>();
+
+        collection.AddTransient<CameraPreviewViewModel>();
+
         collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();

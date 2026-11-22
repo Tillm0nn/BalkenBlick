@@ -460,8 +460,6 @@ namespace BalkenBlick.Services.Camera
             }
 
             await CloseStorageAsync().ConfigureAwait(false);
-
-            Debug.WriteLine($" Frame Persistance Erstellt Verzeichnis {directory}");
             Directory.CreateDirectory(directory);
 
             var dataPath = Path.Combine(directory, "frames.bin");

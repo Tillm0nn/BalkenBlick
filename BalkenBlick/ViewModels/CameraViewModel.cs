@@ -5,7 +5,6 @@ using BalkenBlick.Models;
 using BalkenBlick.Services;
 using BalkenBlick.Services.Camera;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
@@ -21,11 +20,9 @@ namespace BalkenBlick.ViewModels
         private readonly IFramePipelineSerivce _framePipelineService;
         private readonly IDisplayService _displayService;
         private readonly ICameraPreviewService _cameraPreviewService;
-        private readonly ICameraControlService _cameraControlService;
         private readonly ICameraService _cameraService;
         private readonly IEventFrameSessionService _eventFrameSessionService;
         private readonly SemaphoreSlim _previewLifecycleGate = new(1, 1);
-        private readonly SemaphoreSlim _cameraControlGate = new(1, 1);
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -35,21 +32,10 @@ namespace BalkenBlick.ViewModels
         private long _activeTimelineRequestId;
         private int? _activeTimelineFrame;
         private bool _disposed;
-        private const double MinZoomFactor = 1.0;
-        private const double MaxZoomFactor = 4.0;
-        private const double ZoomStep = 1.25;
 
         [ObservableProperty]
         private WriteableBitmap? _UiBitmap = EmbeddedImageHelper.LoadEmbeddedAsWriteableBitmap(
             "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
-        [ObservableProperty]
-        private double _zoomFactor = 1.0;
-        [ObservableProperty]
-        private double _verticalPanOffset;
-        [ObservableProperty]
-        private string _cameraControlStatus = string.Empty;
-        [ObservableProperty]
-        private bool _isCameraControlBusy;
         [ObservableProperty]
         private bool _isRecording;
         [ObservableProperty]
@@ -84,72 +70,16 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private DateTime? _currentFrameTimestamp;
 
-        partial void OnUiBitmapChanged(WriteableBitmap? value)
-        {
-            ZoomFactor = MinZoomFactor;
-            VerticalPanOffset = 0;
-        }
-
-        [RelayCommand]
-        private void ZoomIn()
-        {
-            ZoomFactor = Math.Min(MaxZoomFactor, ZoomFactor * ZoomStep);
-        }
-
-        [RelayCommand]
-        private void ZoomOut()
-        {
-            ZoomFactor = Math.Max(MinZoomFactor, ZoomFactor / ZoomStep);
-            if (ZoomFactor == MinZoomFactor)
-                VerticalPanOffset = 0;
-        }
-
-        [RelayCommand]
-        private Task IncreaseExposureAsync() => ChangeExposureAsync(1);
-
-        [RelayCommand]
-        private Task DecreaseExposureAsync() => ChangeExposureAsync(-1);
-
-        [RelayCommand]
-        private Task ResetAutoExposureAsync() => RunCameraControlAsync(
-            () => _cameraControlService.ResetAutoExposureAsync());
-
-        private Task ChangeExposureAsync(double step) => RunCameraControlAsync(
-            () => _cameraControlService.AdjustExposureAsync(step));
-
-        private async Task RunCameraControlAsync(Func<Task<CameraExposureResult>> operation)
-        {
-            await _cameraControlGate.WaitAsync();
-            IsCameraControlBusy = true;
-            try
-            {
-                var result = await operation();
-                CameraControlStatus = result.Message;
-            }
-            catch (Exception ex)
-            {
-                CameraControlStatus = $"Exposure-Fehler: {ex.Message}";
-                Debug.WriteLine($"[EXPOSURE-ERROR] {ex}");
-            }
-            finally
-            {
-                IsCameraControlBusy = false;
-                _cameraControlGate.Release();
-            }
-        }
-
         public CameraViewModel(
             IFramePipelineSerivce framePipelineService,
             IDisplayService displayService,
             ICameraPreviewService cameraPreviewService,
-            ICameraControlService cameraControlService,
             ICameraService cameraService,
             IEventFrameSessionService eventFrameSessionService)
         {
             _framePipelineService = framePipelineService;
             _displayService = displayService;
             _cameraPreviewService = cameraPreviewService;
-            _cameraControlService = cameraControlService;
             _cameraService = cameraService;
             _eventFrameSessionService = eventFrameSessionService;
 
