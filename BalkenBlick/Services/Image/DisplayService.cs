@@ -21,6 +21,8 @@ public class UiUpdateModel
 {
     public WriteableBitmap? UiBitmap;
     public int? FrameNumber;
+    public DateTime? Timestamp;
+    public bool IsTimelineSelection;
 }
 
 public interface IDisplayService : IDisposable
@@ -30,7 +32,7 @@ public interface IDisplayService : IDisposable
 
     Task StartAsync();
     Task StopAsync();
-    Task<WriteableBitmap?> GetFrameForIndexAsync(int FrameNumber, CancellationToken cancellationToken);
+    Task SelectFrameForDisplayAsync(int frameNumber, CancellationToken cancellationToken);
 }
 
 public class DisplayService : IDisplayService
@@ -41,12 +43,105 @@ public class DisplayService : IDisplayService
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private bool _disposed;
+    private readonly object _currentFrameLock = new();
+    private FrameModel? _currentFrameModel;
+    private long _timelineSelectionId;
     public event EventHandler<UiUpdateModel>? UiUpdateEvent;
     private volatile bool _isLive;
     public bool IsLive
     {
         get => _isLive;
-        set => _isLive = value;
+        set
+        {
+            lock (_currentFrameLock)
+            {
+                if (_isLive == value)
+                    return;
+
+                _isLive = value;
+                _timelineSelectionId++;
+            }
+        }
+    }
+
+    public async Task SelectFrameForDisplayAsync(int frameNumber, CancellationToken cancellationToken)
+    {
+        long selectionId;
+        lock (_currentFrameLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            selectionId = ++_timelineSelectionId;
+        }
+
+        var persistedFrame = await _framePersistenceService.ReadFrameJpegAsync(frameNumber, cancellationToken);
+        if (persistedFrame is null || cancellationToken.IsCancellationRequested)
+            return;
+
+        FrameModel? frameModel = null;
+        WriteableBitmap? bitmap = null;
+        FrameModel? previousFrame = null;
+        try
+        {
+            (frameModel, bitmap) = await Task.Run(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var frame = _frameModelPoolService.RentFrameModel();
+                try
+                {
+                    frame.Bytes = persistedFrame.JpegBytes;
+                    frame.Number = persistedFrame.FrameNumber;
+                    frame.Timestamp = persistedFrame.Timestamp;
+
+                    using var decodedMat = Cv2.ImDecode(persistedFrame.JpegBytes, ImreadModes.Color);
+                    if (decodedMat.Empty())
+                        throw new InvalidDataException($"Frame {frameNumber} konnte nicht dekodiert werden.");
+                    decodedMat.CopyTo(frame.Mat);
+
+                    using var stream = new MemoryStream(persistedFrame.JpegBytes);
+                    return (frame, WriteableBitmap.Decode(stream));
+                }
+                catch
+                {
+                    _frameModelPoolService.ReturnFrameModel(frame);
+                    throw;
+                }
+            }, cancellationToken);
+
+            lock (_currentFrameLock)
+            {
+                if (_disposed ||
+                    cancellationToken.IsCancellationRequested ||
+                    selectionId != _timelineSelectionId ||
+                    _isLive)
+                {
+                    return;
+                }
+
+                previousFrame = _currentFrameModel;
+                _currentFrameModel = frameModel;
+                frameModel = null;
+            }
+
+            if (previousFrame is not null)
+                _frameModelPoolService.ReturnFrameModel(previousFrame);
+
+            var update = new UiUpdateModel
+            {
+                FrameNumber = persistedFrame.FrameNumber,
+                Timestamp = persistedFrame.Timestamp,
+                IsTimelineSelection = true,
+                UiBitmap = bitmap
+            };
+            bitmap = null;
+
+            PublishUiUpdate(update);
+        }
+        finally
+        {
+            if (frameModel is not null)
+                _frameModelPoolService.ReturnFrameModel(frameModel);
+            bitmap?.Dispose();
+        }
     }
     public DisplayService(
         [FromKeyedServices("IndexingToDisplay")] ChannelReader<FrameModel> channelReader,
@@ -78,33 +173,53 @@ public class DisplayService : IDisplayService
 
         cts.Cancel();
 
-        if (loop != null)
+        try
         {
-            try
+            if (loop != null)
             {
                 await loop;
             }
-            catch (OperationCanceledException)
-            {
-                // Reguläres Beenden bei Abbruch
-            }
         }
-
-        cts.Dispose();
-
-        while (_liveFramesFromIndexingChannelReader.TryRead(out var pendingFrame))
+        catch (OperationCanceledException)
         {
-            _frameModelPoolService.ReturnFrameModel(pendingFrame);
+            // Reguläres Beenden bei Abbruch
+        }
+        finally
+        {
+            cts.Dispose();
+
+            while (_liveFramesFromIndexingChannelReader.TryRead(out var pendingFrame))
+            {
+                _frameModelPoolService.ReturnFrameModel(pendingFrame);
+            }
         }
     }
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        lock (_currentFrameLock)
+        {
+            if (_disposed) return;
 
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+            _disposed = true;
+            _timelineSelectionId++;
+        }
+
+        try
+        {
+            StopAsync().GetAwaiter().GetResult();
+        }
+        finally
+        {
+            FrameModel? currentFrame;
+            lock (_currentFrameLock)
+            {
+                currentFrame = _currentFrameModel;
+                _currentFrameModel = null;
+            }
+
+            if (currentFrame is not null)
+                _frameModelPoolService.ReturnFrameModel(currentFrame);
+        }
     }
 
     public async Task LiveFramesLoop(CancellationToken cancellationToken)
@@ -115,24 +230,78 @@ public class DisplayService : IDisplayService
         {
             if (!_liveFramesFromIndexingChannelReader.TryRead(out var frame))
                 continue;
+            WriteableBitmap? bitmap = null;
+            FrameModel? previousFrame = null;
             try
             {
+                bool shouldCreateBitmap;
+                lock (_currentFrameLock)
+                    shouldCreateBitmap = _isLive;
+
+                if (shouldCreateBitmap)
+                    bitmap = MatToWriteableBitmap(frame.Mat);
+
+                bool isDisplayedFrame;
+                lock (_currentFrameLock)
+                {
+                    isDisplayedFrame = _isLive && bitmap is not null;
+                    if (isDisplayedFrame)
+                    {
+                        frame.AddRef();
+                        previousFrame = _currentFrameModel;
+                        _currentFrameModel = frame;
+                    }
+                }
+
+                if (!isDisplayedFrame)
+                {
+                    bitmap?.Dispose();
+                    bitmap = null;
+                }
+
                 var update = new UiUpdateModel
                 {
                     FrameNumber = frame.Number,
-                    UiBitmap = _isLive ? MatToWriteableBitmap(frame.Mat) : null
+                    Timestamp = isDisplayedFrame ? frame.Timestamp : null,
+                    UiBitmap = bitmap
                 };
+                bitmap = null;
 
-                var handler = UiUpdateEvent;
-                if (handler is null)
-                    update.UiBitmap?.Dispose();
-                else
-                    handler.Invoke(this, update);
+                if (previousFrame is not null)
+                {
+                    _frameModelPoolService.ReturnFrameModel(previousFrame);
+                    previousFrame = null;
+                }
+
+                PublishUiUpdate(update);
             }
             finally
             {
+                bitmap?.Dispose();
+                if (previousFrame is not null)
+                    _frameModelPoolService.ReturnFrameModel(previousFrame);
                 _frameModelPoolService.ReturnFrameModel(frame);
             }
+        }
+    }
+
+    private void PublishUiUpdate(UiUpdateModel update)
+    {
+        var handler = UiUpdateEvent;
+        if (handler is null)
+        {
+            update.UiBitmap?.Dispose();
+            return;
+        }
+
+        try
+        {
+            handler.Invoke(this, update);
+        }
+        catch
+        {
+            update.UiBitmap?.Dispose();
+            throw;
         }
     }
 
@@ -162,43 +331,5 @@ public class DisplayService : IDisplayService
         return wb;
     }
 
-    public async Task<WriteableBitmap?> GetFrameForIndexAsync(int frameNumber, CancellationToken cancellationToken)
-    {
-        try
-        {
-            // 1. Asynchrones Laden der Bytes (blockiert den UI-Thread nicht)
-            byte[]? bytes = await _framePersistenceService.ReadFrameJpegAsync(frameNumber, cancellationToken);
-
-            if (bytes is null || bytes.Length == 0)
-                return null;
-
-            // 2. CPU-intensives JPEG-Dekodieren in einen Hintergrund-Thread auslagern
-            return await Task.Run(() =>
-            {
-                if (cancellationToken.IsCancellationRequested)
-                    return null;
-
-                using var stream = new MemoryStream(bytes);
-                var bitmap = WriteableBitmap.Decode(stream);
-
-                // Decode selbst ist nicht abbrechbar. Bei Abbruch währenddessen
-                // das bereits erzeugte Bitmap freigeben, statt es zu verlieren.
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    bitmap.Dispose();
-                    return null;
-                }
-
-                return bitmap;
-            });
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            Debug.WriteLine(
-                $"[TIMELINE-READ-CANCELED] {DateTime.Now:HH:mm:ss.fff} frame={frameNumber}");
-            // Das Laden wird z. B. beim schnellen Verschieben des Sliders ersetzt.
-            return null;
-        }
-    }
 }
 

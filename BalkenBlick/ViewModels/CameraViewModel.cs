@@ -52,6 +52,10 @@ namespace BalkenBlick.ViewModels
         private double _timelineMaximum;
         [ObservableProperty]
         private double _currentTimelinePosition;
+        [ObservableProperty]
+        private int? _currentFrameNumber;
+        [ObservableProperty]
+        private DateTime? _currentFrameTimestamp;
 
         public CameraViewModel(
             IFramePipelineSerivce framePipelineService,
@@ -134,29 +138,49 @@ namespace BalkenBlick.ViewModels
 
         partial void OnIsFollowTailChanged(bool value)
         {
+            if (value)
+            {
+                Interlocked.Exchange(ref _activeTimelineRequestId, ++_nextTimelineRequestId);
+                CancelPendingTimelineLoad();
+            }
+
             _displayService.IsLive = value;
         }
 
         private void _displayService_UiUpdateEvent(object? sender, UiUpdateModel e)
         {
+            var requestId = Interlocked.Read(ref _activeTimelineRequestId);
             Dispatcher.UIThread.Post(() =>
             {
-                if (_disposed)
+                if (_disposed || requestId != Interlocked.Read(ref _activeTimelineRequestId))
                 {
                     e.UiBitmap?.Dispose();
                     return;
                 }
 
-                _isProgrammaticChange = true;
-                TimelineMaximum = (double?)e.FrameNumber ?? 0;
-                _isProgrammaticChange = false;
+                if (!e.IsTimelineSelection)
+                {
+                    _isProgrammaticChange = true;
+                    try
+                    {
+                        TimelineMaximum = Math.Max(TimelineMaximum, e.FrameNumber ?? 0);
+                        if (IsFollowTail && e.FrameNumber is int frameNumber)
+                            CurrentTimelinePosition = frameNumber;
+                    }
+                    finally
+                    {
+                        _isProgrammaticChange = false;
+                    }
+                }
 
-                if (!IsFollowTail)
+                if (e.UiBitmap is null || (!e.IsTimelineSelection && !IsFollowTail))
                 {
                     e.UiBitmap?.Dispose();
                     return;
                 }
 
+                CurrentFrameNumber = e.FrameNumber;
+                CurrentFrameTimestamp = e.Timestamp;
                 var oldBitmap = UiBitmap;
                 UiBitmap = e.UiBitmap;
                 oldBitmap?.Dispose();
@@ -177,54 +201,46 @@ namespace BalkenBlick.ViewModels
             // damit die Ansicht in der Vergangenheit stehen bleibt und nicht zum Live-Bild springt.
             IsFollowTail = false;
 
-            // Laufenden Ladevorgang vom vorherigen Slider-Schritt sofort abbrechen
-            if (_loadFrameCts is not null)
-            {
-                Debug.WriteLine(
-                    $"[TIMELINE-CANCEL] {DateTime.Now:HH:mm:ss.fff} id={_activeTimelineRequestId} frame={_activeTimelineFrame} replacedBy={requestId}");
-                _loadFrameCts.Cancel();
-                _loadFrameCts.Dispose();
-            }
+            CancelPendingTimelineLoad(requestId);
 
             _loadFrameCts = new CancellationTokenSource();
-            _activeTimelineRequestId = requestId;
+            Interlocked.Exchange(ref _activeTimelineRequestId, requestId);
             _activeTimelineFrame = frameIndex;
 
-            // Ansonsten hat der User den Slider manuell bewegt ->  Hole Frame vom Display Service
+            // Der DisplayService stellt das ausgewählte Frame ein und veröffentlicht das Bitmap-Update.
             _ = LoadFrameAsync(requestId, frameIndex, _loadFrameCts.Token);
         }
+
+        private void CancelPendingTimelineLoad(long? replacedBy = null)
+        {
+            if (_loadFrameCts is null)
+                return;
+
+            Debug.WriteLine(
+                $"[TIMELINE-CANCEL] {DateTime.Now:HH:mm:ss.fff} id={_activeTimelineRequestId} frame={_activeTimelineFrame} replacedBy={replacedBy?.ToString() ?? "none"}");
+            _loadFrameCts.Cancel();
+            _loadFrameCts.Dispose();
+            _loadFrameCts = null;
+        }
+
         private async Task LoadFrameAsync(long requestId, int frameIndex, CancellationToken token)
         {
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                var newBitmap = await _displayService.GetFrameForIndexAsync(frameIndex, token);
+                await _displayService.SelectFrameForDisplayAsync(frameIndex, token);
                 Debug.WriteLine(
-                    $"[TIMELINE-LOADED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1} bitmap={(newBitmap is null ? "null" : "ok")}");
-
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (_disposed || token.IsCancellationRequested)
-                    {
-                        Debug.WriteLine(
-                            $"[TIMELINE-DISCARDED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1} disposed={_disposed} canceled={token.IsCancellationRequested}");
-                        newBitmap?.Dispose();
-                        return;
-                    }
-
-                    // Erst das neue Bild an die UI übergeben, dann das alte freigeben.
-                    var oldBitmap = UiBitmap;
-                    UiBitmap = newBitmap;
-                    oldBitmap?.Dispose();
-                    Debug.WriteLine(
-                        $"[TIMELINE-SHOWN] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1}");
-                });
+                    $"[TIMELINE-LOADED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1}");
             }
             catch (OperationCanceledException)
             {
                 Debug.WriteLine(
                     $"[TIMELINE-CANCELED] {DateTime.Now:HH:mm:ss.fff} id={requestId} frame={frameIndex} elapsedMs={stopwatch.Elapsed.TotalMilliseconds:F1}");
                 // Gewolltes Abbrechen beim schnellen Ziehen des Sliders -> ignorieren
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TIMELINE-ERROR] id={requestId} frame={frameIndex} {ex}");
             }
         }
         /// <summary>
@@ -241,9 +257,7 @@ namespace BalkenBlick.ViewModels
             _disposed = true;
 
             _displayService.UiUpdateEvent -= _displayService_UiUpdateEvent;
-            _loadFrameCts?.Cancel();
-            _loadFrameCts?.Dispose();
-            _loadFrameCts = null;
+            CancelPendingTimelineLoad();
 
             void ClearBitmap()
             {

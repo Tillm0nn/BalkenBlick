@@ -13,13 +13,15 @@ using OpenCvSharp;
 
 namespace BalkenBlick.Services.Camera
 {
+    public sealed record PersistedFrameData(int FrameNumber, byte[] JpegBytes, DateTime? Timestamp);
+
     public interface IFramePersistenceService : IDisposable
     {
         int HighestFrameNumber { get; }
 
         Task StartAsync(CancellationToken cancellationToken = default);
         Task StopAsync();
-        Task<byte[]?> ReadFrameJpegAsync(int frameNumber, CancellationToken cancellationToken = default);
+        Task<PersistedFrameData?> ReadFrameJpegAsync(int frameNumber, CancellationToken cancellationToken = default);
     }
 
     public sealed class FramePersistenceService : IFramePersistenceService
@@ -141,7 +143,7 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
-        public async Task<byte[]?> ReadFrameJpegAsync(
+        public async Task<PersistedFrameData?> ReadFrameJpegAsync(
             int frameNumber,
             CancellationToken cancellationToken = default)
         {
@@ -184,7 +186,11 @@ namespace BalkenBlick.Services.Camera
                     bytesRead += count;
                 }
 
-                return jpegBytes;
+                DateTime? timestamp = entry.TimestampTicks > 0
+                    ? new DateTime(entry.TimestampTicks, DateTimeKind.Local)
+                    : null;
+
+                return new PersistedFrameData(frameNumber, jpegBytes, timestamp);
             }
             finally
             {
@@ -404,7 +410,8 @@ namespace BalkenBlick.Services.Camera
                         {
                             _frameIndex[encodedFrame.FrameNumber] = new FrameIndexEntry(
                                 dataOffset + dataBlockOffset,
-                                encodedFrame.JpegBytes.Length);
+                                encodedFrame.JpegBytes.Length,
+                                encodedFrame.TimestampTicks);
 
                             _highestFrameNumber = Math.Max(_highestFrameNumber, encodedFrame.FrameNumber);
                             dataBlockOffset += encodedFrame.JpegBytes.Length;
@@ -516,11 +523,10 @@ namespace BalkenBlick.Services.Camera
 
                 lock (_frameIndex)
                 {
-                    _frameIndex[frameNumber] = new FrameIndexEntry(offset, length);
+                    _frameIndex[frameNumber] = new FrameIndexEntry(offset, length, timestampTicks);
                     _highestFrameNumber = Math.Max(_highestFrameNumber, frameNumber);
                 }
 
-                _ = timestampTicks;
                 validIndexLength += IndexEntrySize;
             }
 
@@ -602,7 +608,7 @@ namespace BalkenBlick.Services.Camera
             }
         }
 
-        private readonly record struct FrameIndexEntry(long Offset, int Length);
+        private readonly record struct FrameIndexEntry(long Offset, int Length, long TimestampTicks);
 
         private readonly record struct EncodedFrame(
             int FrameNumber,

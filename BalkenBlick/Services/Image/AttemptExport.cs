@@ -33,7 +33,8 @@ namespace BalkenBlick.Services.Image
             string exportDir = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, "Attempt-Export");
             string exportPath = Path.Combine(exportDir, filename);
 
-            byte[] jpegBytes = await _framePersistanceService.ReadFrameJpegAsync(attempt.FrameNumber) ?? throw new Exception("Frame für AttemptExport nicht vorhanden!");
+            byte[] jpegBytes = (await _framePersistanceService.ReadFrameJpegAsync(attempt.FrameNumber))?.JpegBytes
+                ?? throw new Exception("Frame für AttemptExport nicht vorhanden!");
 
             await File.WriteAllBytesAsync(exportPath, jpegBytes);
         }
