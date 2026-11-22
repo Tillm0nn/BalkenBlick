@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         AddHandler(InputElement.KeyDownEvent, OnToggleButtonKeyDown, RoutingStrategies.Tunnel);
     }
 
-    private void OnToggleButtonKeyDown(object? sender, KeyEventArgs e)
+    private async void OnToggleButtonKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key is Key.Left or Key.Right)
         {
@@ -55,7 +55,7 @@ public partial class MainWindow : Window
         {
             if (DataContext is MainViewModel mainVm && mainVm.AthleteVm != null)
             {
-                mainVm.AthleteVm.AddAttemptAsync();
+                await mainVm.AthleteVm.AddAttemptAsync();
             }
 
             e.Handled = true;

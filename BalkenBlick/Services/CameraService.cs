@@ -67,7 +67,8 @@ namespace BalkenBlick.Services
 
         public void ChangeCameraSettings(int width, int height, double fps, string codec)
         {
-
+            if (ActiveCamera == null)
+                return;
             ActiveCamera.Width = width;
             ActiveCamera.Height = height;
             ActiveCamera.Fps = fps;

@@ -7,10 +7,12 @@ internal static class Program
 {
     private const int DefaultCameraIndex = 0;
     private const int DefaultTestSeconds = 10;
-    private const bool IncludeMsMf = false;
 
     private static int Main(string[] args)
     {
+        Console.Write("MSMF testen? (j/N): ");
+        var includeMsMf = Console.ReadLine()?.Trim().Equals("j", StringComparison.OrdinalIgnoreCase) == true;
+
         var cameraIndex = args.Length > 0 && int.TryParse(args[0], out var parsedIndex)
             ? parsedIndex
             : DefaultCameraIndex;
@@ -34,7 +36,7 @@ internal static class Program
             ((VideoCaptureAPIs)1410, "WINRT"),
             (VideoCaptureAPIs.ANY, "ANY")
         };
-        if (IncludeMsMf)
+        if (includeMsMf)
         {
             backends = backends.Append((VideoCaptureAPIs.MSMF, "MSMF")).ToArray();
         }
@@ -121,6 +123,12 @@ internal static class Program
                     }
 
                     var caps = Marshal.PtrToStructure<VideoStreamConfigCaps>(capabilitiesBuffer);
+                    if (caps is null)
+                    {
+                        Console.WriteLine($"      [{modeIndex}] Could not read stream capabilities.");
+                        continue;
+                    }
+
                     var (width, height, fps) = ReadVideoMode(validMediaType);
                     var fastestFps = caps.MinFrameInterval > 0
                         ? 10_000_000.0 / caps.MinFrameInterval
@@ -175,6 +183,11 @@ internal static class Program
         if (mediaType.formatType == DirectShowLib.FormatType.VideoInfo)
         {
             var header = Marshal.PtrToStructure<VideoInfoHeader>(mediaType.formatPtr);
+            if (header is null)
+            {
+                return (0, 0, 0);
+            }
+
             var bmiHeader = header.BmiHeader;
             if (bmiHeader is null)
             {
@@ -188,6 +201,11 @@ internal static class Program
         else if (mediaType.formatType == DirectShowLib.FormatType.VideoInfo2)
         {
             var header = Marshal.PtrToStructure<VideoInfoHeader2>(mediaType.formatPtr);
+            if (header is null)
+            {
+                return (0, 0, 0);
+            }
+
             var bmiHeader = header.BmiHeader;
             if (bmiHeader is null)
             {
