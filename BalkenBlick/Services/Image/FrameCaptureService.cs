@@ -30,11 +30,24 @@ namespace BalkenBlick.Services.Camera
         Task StopPreviewAsync();
     }
 
-    public class FrameCaptureService : IFrameCaptureService, ICameraPreviewService
+    public interface ICameraControlService
     {
+        Task<CameraExposureResult> AdjustExposureAsync(double step, CancellationToken cancellationToken = default);
+        Task<CameraExposureResult> ResetAutoExposureAsync(CancellationToken cancellationToken = default);
+    }
+
+    public sealed record CameraExposureResult(bool Success, double? Exposure, string Message);
+
+    public class FrameCaptureService : IFrameCaptureService, ICameraPreviewService, ICameraControlService
+    {
+        private const double ManualExposureMode = 0.25;
+        private const double AutomaticExposureMode = 0.75;
+
         private readonly IFrameModelPoolService _frameModelPoolService;
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
         private readonly ICameraService _cameraService;
+        private readonly Channel<ExposureRequest> _exposureRequests = Channel.CreateUnbounded<ExposureRequest>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
 
         private CancellationTokenSource? _cts;
         private Task? _loopTask;
@@ -46,6 +59,12 @@ namespace BalkenBlick.Services.Camera
         private bool _isPreview;
         private int CaptureNumber = 0;
         public event Action<WriteableBitmap>? PreviewFrameAvailable;
+
+        private sealed record ExposureRequest(
+            double Step,
+            bool ResetToAuto,
+            CancellationToken CancellationToken,
+            TaskCompletionSource<CameraExposureResult> Completion);
 
         public FrameCaptureService(
             IFrameModelPoolService frameModelPoolService,
@@ -60,6 +79,47 @@ namespace BalkenBlick.Services.Camera
         public Task StartAsync() => StartCaptureAsync(isPreview: false);
 
         public Task StartPreviewAsync() => StartCaptureAsync(isPreview: true);
+
+        public Task<CameraExposureResult> AdjustExposureAsync(
+            double step,
+            CancellationToken cancellationToken = default)
+        {
+            if (!double.IsFinite(step) || step == 0)
+                return Task.FromResult(new CameraExposureResult(false, null, "Der Exposure-Schritt ist ungültig."));
+
+            return QueueExposureRequestAsync(step, resetToAuto: false, cancellationToken);
+        }
+
+        public Task<CameraExposureResult> ResetAutoExposureAsync(
+            CancellationToken cancellationToken = default) =>
+            QueueExposureRequestAsync(0, resetToAuto: true, cancellationToken);
+
+        private async Task<CameraExposureResult> QueueExposureRequestAsync(
+            double step,
+            bool resetToAuto,
+            CancellationToken cancellationToken)
+        {
+            var request = new ExposureRequest(
+                step,
+                resetToAuto,
+                cancellationToken,
+                new TaskCompletionSource<CameraExposureResult>(TaskCreationOptions.RunContinuationsAsynchronously));
+
+            await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_cts is null)
+                    return new CameraExposureResult(false, null, "Die Kamera ist nicht aktiv.");
+
+                await _exposureRequests.Writer.WriteAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
+
+            return await request.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         private async Task StartCaptureAsync(bool isPreview)
         {
@@ -160,6 +220,7 @@ namespace BalkenBlick.Services.Camera
                 }
                 finally
                 {
+                    CompletePendingExposureRequests();
                     _capture?.Dispose();
                     _capture = null;
                     _cameraDeviceModel = null;
@@ -230,6 +291,8 @@ namespace BalkenBlick.Services.Camera
                     (Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency;
 #endif
 
+                    ProcessPendingExposureRequests(capture);
+
                     if (!readSucceeded || frameModel.Mat.Empty())
                         continue;
 
@@ -241,6 +304,7 @@ namespace BalkenBlick.Services.Camera
                             nextPreviewUpdate = now + 100;
                             PublishPreviewFrame(DisplayService.MatToWriteableBitmap(frameModel.Mat));
                         }
+
                         continue;
                     }
 
@@ -281,6 +345,73 @@ namespace BalkenBlick.Services.Camera
                     if (!ownershipTransferred)
                         _frameModelPoolService.ReturnFrameModel(frameModel);
                 }
+            }
+        }
+
+        private void ProcessPendingExposureRequests(VideoCapture capture)
+        {
+            while (_exposureRequests.Reader.TryRead(out var request))
+            {
+                if (request.CancellationToken.IsCancellationRequested)
+                {
+                    request.Completion.TrySetCanceled(request.CancellationToken);
+                    continue;
+                }
+
+                try
+                {
+                    request.Completion.TrySetResult(ApplyExposureRequest(capture, request));
+                }
+                catch (Exception ex)
+                {
+                    request.Completion.TrySetResult(new CameraExposureResult(false, null, $"Exposure konnte nicht geändert werden: {ex.Message}"));
+                }
+            }
+        }
+
+        private static CameraExposureResult ApplyExposureRequest(VideoCapture capture, ExposureRequest request)
+        {
+            if (request.ResetToAuto)
+            {
+                if (!capture.Set(VideoCaptureProperties.AutoExposure, AutomaticExposureMode))
+                    return new CameraExposureResult(false, null, "Die Kamera unterstützt Auto-Exposure über diesen Treiber nicht.");
+
+                var automaticMode = capture.Get(VideoCaptureProperties.AutoExposure);
+                if (!double.IsFinite(automaticMode))
+                    return new CameraExposureResult(false, null, "Der Auto-Exposure-Modus kann nicht zurückgelesen werden.");
+
+                var exposure = capture.Get(VideoCaptureProperties.Exposure);
+                return new CameraExposureResult(true,
+                    double.IsFinite(exposure) ? exposure : null,
+                    "Auto-Exposure aktiviert.");
+            }
+
+            if (!capture.Set(VideoCaptureProperties.AutoExposure, ManualExposureMode))
+                return new CameraExposureResult(false, null, "Manuelle Exposure wird von der Kamera nicht unterstützt.");
+
+            var manualMode = capture.Get(VideoCaptureProperties.AutoExposure);
+            if (!double.IsFinite(manualMode))
+                return new CameraExposureResult(false, null, "Der manuelle Exposure-Modus kann nicht zurückgelesen werden.");
+
+            var currentExposure = capture.Get(VideoCaptureProperties.Exposure);
+            if (!double.IsFinite(currentExposure))
+                return new CameraExposureResult(false, null, "Der aktuelle Exposure-Wert kann nicht gelesen werden.");
+
+            if (!capture.Set(VideoCaptureProperties.Exposure, currentExposure + request.Step))
+                return new CameraExposureResult(false, currentExposure, "Der Exposure-Wert konnte vom Kameratreiber nicht gesetzt werden.");
+
+            var updatedExposure = capture.Get(VideoCaptureProperties.Exposure);
+            if (!double.IsFinite(updatedExposure))
+                return new CameraExposureResult(false, null, "Der neue Exposure-Wert kann nicht zurückgelesen werden.");
+
+            return new CameraExposureResult(true, updatedExposure, $"Manuelle Exposure: {updatedExposure:0.##}");
+        }
+
+        private void CompletePendingExposureRequests()
+        {
+            while (_exposureRequests.Reader.TryRead(out var request))
+            {
+                request.Completion.TrySetResult(new CameraExposureResult(false, null, "Die Kamera wurde während der Exposure-Änderung gestoppt."));
             }
         }
 

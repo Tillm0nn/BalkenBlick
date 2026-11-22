@@ -11,6 +11,10 @@ namespace BalkenBlick.Views;
 
 public partial class MainWindow : Window
 {
+    private bool _isImageDragging;
+    private double _imageDragStartY;
+    private double _imageDragStartOffset;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -67,6 +71,57 @@ public partial class MainWindow : Window
 
             e.Handled = true;
         }
+    }
+
+    private void OnImagePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainViewModel mainViewModel ||
+            mainViewModel.CameraVm.ZoomFactor <= 1 ||
+            !e.GetCurrentPoint(CameraImage).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _isImageDragging = true;
+        _imageDragStartY = e.GetPosition(CameraImage).Y;
+        _imageDragStartOffset = mainViewModel.CameraVm.VerticalPanOffset;
+        e.Pointer.Capture(CameraImage);
+        e.Handled = true;
+    }
+
+    private void OnImagePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isImageDragging || DataContext is not MainViewModel mainViewModel)
+            return;
+
+        var zoomFactor = mainViewModel.CameraVm.ZoomFactor;
+        var maxOffset = GetMaxVerticalPanOffset(mainViewModel.CameraVm.UiBitmap, zoomFactor);
+        var offset = _imageDragStartOffset + e.GetPosition(CameraImage).Y - _imageDragStartY;
+        mainViewModel.CameraVm.VerticalPanOffset = Math.Clamp(offset, -maxOffset, maxOffset);
+        e.Handled = true;
+    }
+
+    private double GetMaxVerticalPanOffset(Avalonia.Media.Imaging.WriteableBitmap? bitmap, double zoomFactor)
+    {
+        var viewport = CameraImage.Bounds;
+        if (bitmap is null || viewport.Width <= 0 || viewport.Height <= 0)
+            return 0;
+
+        var imageScale = Math.Min(
+            viewport.Width / bitmap.PixelSize.Width,
+            viewport.Height / bitmap.PixelSize.Height);
+        var zoomedImageHeight = bitmap.PixelSize.Height * imageScale * zoomFactor;
+        return Math.Max(0, (zoomedImageHeight - viewport.Height) / 2);
+    }
+
+    private void OnImagePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isImageDragging)
+            return;
+
+        _isImageDragging = false;
+        e.Pointer.Capture(null);
+        e.Handled = true;
     }
 
     private void OnImagePointerWheelChanged(object? sender, PointerWheelEventArgs e)

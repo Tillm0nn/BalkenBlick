@@ -211,9 +211,46 @@
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
-                    <Image Source="{Binding CameraVm.UiBitmap}"
-                           Stretch="Uniform"
-                           PointerWheelChanged="OnImagePointerWheelChanged"/>
+                    <Grid>
+                        <Image x:Name="CameraImage"
+                               Source="{Binding CameraVm.UiBitmap}"
+                               Stretch="Uniform"
+                               RenderTransformOrigin="50%,50%"
+                               PointerPressed="OnImagePointerPressed"
+                               PointerMoved="OnImagePointerMoved"
+                               PointerReleased="OnImagePointerReleased"
+                               PointerWheelChanged="OnImagePointerWheelChanged">
+                            <Image.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform ScaleX="{Binding CameraVm.ZoomFactor}"
+                                                    ScaleY="{Binding CameraVm.ZoomFactor}" />
+                                    <TranslateTransform Y="{Binding CameraVm.VerticalPanOffset}" />
+                                </TransformGroup>
+                            </Image.RenderTransform>
+                        </Image>
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Spacing="4"
+                                    Margin="8">
+                            <Button Content="Zoom +" Command="{Binding CameraVm.ZoomInCommand}" />
+                            <Button Content="Zoom −" Command="{Binding CameraVm.ZoomOutCommand}" />
+                            <Button Content="Exposure +"
+                                    Command="{Binding CameraVm.IncreaseExposureCommand}"
+                                    IsEnabled="{Binding CameraVm.IsActiveCamera}" />
+                            <Button Content="Exposure −"
+                                    Command="{Binding CameraVm.DecreaseExposureCommand}"
+                                    IsEnabled="{Binding CameraVm.IsActiveCamera}" />
+                            <Button Content="Auto"
+                                    Command="{Binding CameraVm.ResetAutoExposureCommand}"
+                                    IsEnabled="{Binding CameraVm.IsActiveCamera}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding CameraVm.CameraControlStatus}"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Top"
+                                   Margin="8"
+                                   Background="#CCFFFFFF" />
+                    </Grid>
                     
                 </DockPanel>
             </Border>
