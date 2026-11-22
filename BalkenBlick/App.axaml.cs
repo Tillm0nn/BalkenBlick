@@ -124,9 +124,6 @@ public partial class App : Application
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
         collection.AddTransient<AthleteViewModel>();
-
-        collection.AddTransient<CameraPreviewViewModel>();
-
         collection.AddSingleton<CameraViewModel>();
         collection.AddTransient<CameraSelectorViewModel>();
         collection.AddTransient<CameraSettingsViewModel>();
