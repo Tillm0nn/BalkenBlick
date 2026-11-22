@@ -17,7 +17,7 @@ namespace BalkenBlick.Services
         event EventHandler? CurrentEventChanged; // Event das gefeuert wird, wenn sich etwas am Current Event ändert.
         event EventHandler? EventClosed; // Event das gefauert wird, wenn es kein Event mehr gibt.
 
-        Task CreateNewEventAsync(string eventName);
+        Task CreateNewEventAsync(string? eventName);
         Task LoadEventAsync(string eventPath);
         Task CloseEventAsync();
     }

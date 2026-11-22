@@ -122,7 +122,7 @@ namespace BalkenBlick.ViewModels
             var entityToUpdate = new AthleteEntity
             {
                 Id = SelectedAthlete.Id,
-                Name = SelectedAthlete.AthleteName,
+                Name = SelectedAthlete.AthleteName ?? string.Empty,
                 Bib = SelectedAthlete.Bib,
                 SequenceNumber = SelectedAthlete.SequenceNumber
             };
