@@ -39,13 +39,21 @@
         <Menu DockPanel.Dock="Top" Background="LightGray">
             <MenuItem Header="Event">
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
-                <MenuItem Header="Öffnen" Command="{Binding EventSettingsVm.OpenEventCommand}" />
-                <MenuItem Header="Verzeichnis wählen..." Command="{Binding EventSettingsVm.ChooseDirectoryCommand}" IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                <MenuItem Header="Öffnen"
+                          Command="{Binding EventSettingsVm.OpenEventCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                <MenuItem Header="Verzeichnis wählen..."
+                          Command="{Binding EventSettingsVm.ChooseDirectoryCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
                 <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.ExitEventCommand}" />
             </MenuItem>
             <MenuItem Header="Kamera">
-                <MenuItem Header="Kamera auswählen..." Command="{Binding OpenCameraSelectorCommand}" />
-                <MenuItem Header="Kamera Einstellungen..." Command="{Binding OpenCameraSettingsCommand}" />
+                <MenuItem Header="Kamera auswählen..."
+                          Command="{Binding OpenCameraSelectorCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                <MenuItem Header="Kamera Einstellungen..."
+                          Command="{Binding OpenCameraSettingsCommand}"
+                          IsEnabled="{Binding CameraVm.IsActiveCamera}"/>
             </MenuItem>
         </Menu>
 

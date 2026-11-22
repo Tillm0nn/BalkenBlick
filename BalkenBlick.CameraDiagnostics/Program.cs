@@ -114,14 +114,14 @@ internal static class Program
                 try
                 {
                     var hr = config.GetStreamCaps(modeIndex, out mediaType, capabilitiesBuffer);
-                    if (hr < 0 || mediaType is null)
+                    if (hr < 0 || mediaType is not { } validMediaType)
                     {
                         Console.WriteLine($"      [{modeIndex}] GetStreamCaps failed: 0x{hr:X8}");
                         continue;
                     }
 
                     var caps = Marshal.PtrToStructure<VideoStreamConfigCaps>(capabilitiesBuffer);
-                    var (width, height, fps) = ReadVideoMode(mediaType);
+                    var (width, height, fps) = ReadVideoMode(validMediaType);
                     var fastestFps = caps.MinFrameInterval > 0
                         ? 10_000_000.0 / caps.MinFrameInterval
                         : 0;
@@ -131,7 +131,7 @@ internal static class Program
 
                     Console.WriteLine(
                         $"      [{modeIndex}] {width}x{height} {fps:F2} FPS, " +
-                        $"Subtype: {DescribeSubtype(mediaType.subType)}, " +
+                        $"Subtype: {DescribeSubtype(validMediaType.subType)}, " +
                         $"range={slowestFps:F2}-{fastestFps:F2} FPS");
                 }
                 finally
@@ -175,15 +175,27 @@ internal static class Program
         if (mediaType.formatType == DirectShowLib.FormatType.VideoInfo)
         {
             var header = Marshal.PtrToStructure<VideoInfoHeader>(mediaType.formatPtr);
-            width = header.BmiHeader.Width;
-            height = header.BmiHeader.Height;
+            var bmiHeader = header.BmiHeader;
+            if (bmiHeader is null)
+            {
+                return (0, 0, 0);
+            }
+
+            width = bmiHeader.Width;
+            height = bmiHeader.Height;
             averageFrameTime = header.AvgTimePerFrame;
         }
         else if (mediaType.formatType == DirectShowLib.FormatType.VideoInfo2)
         {
             var header = Marshal.PtrToStructure<VideoInfoHeader2>(mediaType.formatPtr);
-            width = header.BmiHeader.Width;
-            height = header.BmiHeader.Height;
+            var bmiHeader = header.BmiHeader;
+            if (bmiHeader is null)
+            {
+                return (0, 0, 0);
+            }
+
+            width = bmiHeader.Width;
+            height = bmiHeader.Height;
             averageFrameTime = header.AvgTimePerFrame;
         }
         else

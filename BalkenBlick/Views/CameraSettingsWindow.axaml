@@ -2,12 +2,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="360"
+        mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="480"
         x:Class="BalkenBlick.Views.CameraSettingsWindow"
         xmlns:vm="using:BalkenBlick.ViewModels"
         x:DataType="vm:CameraSettingsViewModel"
         Title="Kamera-Einstellungen"
-        Width="800" Height="380"
+        Width="480" Height="480"
         CanResize="False">
 
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="20">
@@ -21,7 +21,7 @@
 
         <!-- Sektion 1: Video-Stream -->
         <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,16">
-            <TextBlock Text="Video-Stream" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource SystemAccentColor}" />
+            <TextBlock Text="Kamera" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource SystemAccentColor}" />
             
             <Grid ColumnDefinitions="*,12,120">
                 <!-- Auflösungs-Dropdown -->
@@ -60,12 +60,12 @@
         <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,16">
             <TextBlock Text="Bewegungserkennung" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource SystemAccentColor}" />
             
-            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+            <Grid RowDefinitions="Auto,Auto,Auto, Auto,Auto,Auto" RowSpacing="6">
                 <!-- Varianz-Schwellenwert -->
                 <Grid Grid.Row="0" ColumnDefinitions="*,120">
-                    <TextBlock Grid.Column="0" Text="Nötige Varianz pro Pixel, höherer Wert löst später aus (5-50)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <TextBlock Grid.Column="0" Text="VarThresholdPerPixel (5-50)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding CurrentAppSettings.MotionVarThreshold}"
+                                   Value="{Binding UiSettings.MotionVarThreshold}"
                                    Minimum="5" Maximum="50"
                                    PlaceholderText="25"
                                    FormatString="0"
@@ -75,9 +75,9 @@
 
                 <!-- Historien-Frames -->
                 <Grid Grid.Row="1" ColumnDefinitions="*,120">
-                    <TextBlock Grid.Column="0" Text="Anpassungsgeschwindigkeit des Hintergrunds; höherer Wert ist unempfindlicher gegen Veränderungen (10–400)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <TextBlock Grid.Column="0" Text="HistoryFrameCount (10–400)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding CurrentAppSettings.MotionHistoryFramesCount}"
+                                   Value="{Binding UiSettings.MotionHistoryFramesCount}"
                                    Minimum="10" Maximum="400"
                                    PlaceholderText="50"
                                    FormatString="0"
@@ -87,11 +87,42 @@
 
                 <!-- Pixel-Schwellenwert -->
                 <Grid Grid.Row="2" ColumnDefinitions="*,120">
-                    <TextBlock Grid.Column="0" Text="Nötige Anzahl veränderter Pixel, höherer Wert löst nur bei großen Bewegungen aus (200–10.000)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <TextBlock Grid.Column="0" Text="PixelThreshold (200–10.000)" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
                     <NumericUpDown Grid.Column="1"
-                                   Value="{Binding CurrentAppSettings.MotionPixelThreshold}"
+                                   Value="{Binding UiSettings.MotionPixelThreshold}"
                                    Minimum="200" Maximum="10000"
                                    PlaceholderText="1000"
+                                   FormatString="0"
+                                   Height="30"
+                                   VerticalAlignment="Center"/>
+                </Grid>
+                    <!-- Learning Rate -->
+                <Grid Grid.Row="3" ColumnDefinitions="*,120">
+                    <TextBlock Grid.Column="0" Text="Learning Rate" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <NumericUpDown Grid.Column="1"
+                                   Value="{Binding UiSettings.LearningRate}"
+                                   Minimum="-1" Maximum="10000"
+                                   PlaceholderText="-1"
+                                   FormatString="0"
+                                   Height="30"
+                                   VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Grid.Row="4" ColumnDefinitions="*,120">
+                    <TextBlock Grid.Column="0" Text="PreRollFrames" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <NumericUpDown Grid.Column="1"
+                                   Value="{Binding UiSettings.PreRollFrames}"
+                                   Minimum="0" Maximum="1000"
+                                   PlaceholderText="-1"
+                                   FormatString="0"
+                                   Height="30"
+                                   VerticalAlignment="Center"/>
+                </Grid>
+                <Grid Grid.Row="5" ColumnDefinitions="*,120">
+                    <TextBlock Grid.Column="0" Text="PostRollFrames" VerticalAlignment="Center" FontSize="12" Opacity="0.9"/>
+                    <NumericUpDown Grid.Column="1"
+                                   Value="{Binding UiSettings.PostRollFrames}"
+                                   Minimum="0" Maximum="1000"
+                                   PlaceholderText="-1"
                                    FormatString="0"
                                    Height="30"
                                    VerticalAlignment="Center"/>

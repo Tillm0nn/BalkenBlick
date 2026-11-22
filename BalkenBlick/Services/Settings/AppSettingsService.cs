@@ -74,9 +74,9 @@ namespace BalkenBlick.Services.Settings
             SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        public async Task SetMotionSettingsAsync(int pixelThreshold, int historyFramesCount, double learningRate, double varianceThreshold)
+        public async Task SetMotionSettingsAsync(int pixelThreshold, int historyFramesCount, double varianceThreshold, double learningRate)
         {
-            if (pixelThreshold < 0 || historyFramesCount < 0 || varianceThreshold < 0 || learningRate != 0 || learningRate > -1)
+            if (pixelThreshold < 0 || historyFramesCount < 0 || varianceThreshold < 0 || !(learningRate != 0 | learningRate > -1))
             {
                 throw new ArgumentException("Motion settings must be positive or null values.");
             }

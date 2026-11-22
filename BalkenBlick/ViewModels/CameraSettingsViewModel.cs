@@ -16,7 +16,6 @@ public partial class CameraSettingsViewModel : ViewModelBase
     private readonly ILogService _logService;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ICameraService _cameraService;
-    public AppSettingsModel CurrentAppSettings => _appSettingsService.CurrentSettings;
     
     public Action? CloseAction { get; set; }
 
@@ -50,6 +49,9 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private double selectedFps = 30.0;
 
+    [ObservableProperty]
+    private AppSettingsModel _uiSettings;
+
     public CameraSettingsViewModel(
         ILogService logService, 
         IAppSettingsService appSettingsService,
@@ -61,6 +63,8 @@ public partial class CameraSettingsViewModel : ViewModelBase
         _cameraService = cameraService;
 
         CurrentCamera = _cameraService.ActiveCamera;
+
+        UiSettings = _appSettingsService.CurrentSettings;
 
         if (CurrentCamera != null)
         {
@@ -87,12 +91,20 @@ public partial class CameraSettingsViewModel : ViewModelBase
     private async Task ApplyAsync()
     {
         if (SelectedResolution == null || CurrentCamera == null) return;
+        if (UiSettings.LearningRate == 0) UiSettings.LearningRate = -1;
 
         _cameraService.ChangeCameraSettings(
             SelectedResolution.Height,
             SelectedResolution.Width,
             SelectedFps,
             Codec);
+
+        await _appSettingsService.SetMotionSettingsAsync(UiSettings.MotionPixelThreshold,
+            UiSettings.MotionHistoryFramesCount,
+            UiSettings.MotionVarThreshold,
+            UiSettings.LearningRate);
+
+        await _appSettingsService.SetPreAndPostRollFramesAsync(UiSettings.PreRollFrames, UiSettings.PostRollFrames);
 
         CloseAction?.Invoke();
     }
