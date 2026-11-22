@@ -15,22 +15,24 @@ namespace BalkenBlick.Services.Image
     }
     public class AttemptExport : IAttemptExport
     {
-        private readonly IAppSettingsService _appSettingsService;
+        private readonly IEventService _eventService;
         private readonly IFramePersistenceService _framePersistanceService;
 
 
         public AttemptExport(
-            IAppSettingsService appSettingsService,
+            IEventService eventService,
             IFramePersistenceService framePersistenceService)
         {
-            _appSettingsService = appSettingsService;
+            _eventService = eventService;
             _framePersistanceService = framePersistenceService;
         }
 
         public async Task ExportAttempt(AttemptEntity attempt, AthleteEntity athlete)
         {
-            string filename = $"[{(athlete.Bib.ToString() ?? "----")}]-{athlete.Name}-AttemptNumber {attempt.AttemptNumber}-{attempt.Timestamp}.jpeg";
-            string exportDir = Path.Combine(_appSettingsService.CurrentSettings.BaseDirectory, "Attempt-Export");
+            string filename = $"[{(athlete.Bib.ToString() ?? "----")}]-{athlete.Name ?? "{Athlete not named}"}-AttemptNumber {attempt.AttemptNumber}-{attempt.Timestamp.ToString("HH_mm_ss")}.jpeg";
+            if (_eventService.CurrentEvent is null) throw new Exception("Current Event is null");
+            if (_eventService.CurrentEvent.EventPath is null) throw new Exception("Event Path is null");
+            string exportDir = Path.Combine(_eventService.CurrentEvent.EventPath, "Attempt-Export");
             string exportPath = Path.Combine(exportDir, filename);
 
             byte[] jpegBytes = (await _framePersistanceService.ReadFrameJpegAsync(attempt.FrameNumber))?.JpegBytes

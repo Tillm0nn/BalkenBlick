@@ -35,7 +35,7 @@ public partial class MainWindow : Window
                 $"[TIMELINE-KEY] {DateTime.Now:HH:mm:ss.fff} key={e.Key} modifiers={e.KeyModifiers} handled={e.Handled}");
         }
 
-        if (e.Key == Key.CapsLock)
+        if (e.Key == Key.Tab)
         {
             FollowTailToggleButton.IsChecked = !FollowTailToggleButton.IsChecked;
             e.Handled = true; // Mark the event as handled to prevent further processing

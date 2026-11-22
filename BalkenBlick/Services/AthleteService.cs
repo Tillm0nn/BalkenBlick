@@ -1,4 +1,6 @@
-﻿using BalkenBlick.Persistence;
+﻿using BalkenBlick.Models;
+using BalkenBlick.Persistence;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Image;
 using Microsoft.EntityFrameworkCore;
 using OpenCvSharp.Bioinspired;
@@ -13,13 +15,16 @@ namespace BalkenBlick.Services
     {
         private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
         private readonly IAttemptExport _attemptExport;
+        private readonly IDisplayService _displayService;
         
         public AthleteService(
             IDbContextFactory<EventDbContext> eventDbFactory,
-            IAttemptExport attemptExport)
+            IAttemptExport attemptExport,
+            IDisplayService displayService)
         {
             _eventDbFactory = eventDbFactory;
             _attemptExport = attemptExport;
+            _displayService = displayService;
         }
 
         public async Task<List<AthleteEntity>> GetAllAthletesAsync()
@@ -57,14 +62,23 @@ namespace BalkenBlick.Services
             await context.SaveChangesAsync();
         }
 
-        public async Task<AttemptEntity> AddAttemptAsync(AttemptEntity attemptEntity)
+        public async Task<AttemptEntity> AddAttemptAsync(int athleteId)
         {
             using var context = _eventDbFactory.CreateDbContext();
             
             var athlete = await context.Athletes
-                .SingleOrDefaultAsync(a => a.Id == attemptEntity.AthleteEntityId)
+                .SingleOrDefaultAsync(a => a.Id == athleteId)
                 ?? throw new InvalidOperationException(
-                    $"Athlete mit ID {attemptEntity.AthleteEntityId} wurde nicht gefunden.");
+                    $"Athlete mit ID {athleteId} wurde nicht gefunden.");
+
+            FrameModel currentlyDisplayedFrame = await _displayService.GetCurrentFrameModelAsync() ?? throw new Exception("No Frame currently Displayed!");
+
+            var attemptEntity = new AttemptEntity {
+                AthleteEntityId = athleteId,
+                AttemptNumber = athlete.Attempts.Count + 1,
+                Timestamp = currentlyDisplayedFrame.Timestamp ?? throw new Exception("Now Timestamp for current frame!"),
+                FrameNumber = currentlyDisplayedFrame.Number ?? throw new Exception("No Frame Number for current frame!")
+            };
 
             await _attemptExport.ExportAttempt(attemptEntity, athlete);
 

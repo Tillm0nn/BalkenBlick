@@ -19,6 +19,7 @@ namespace BalkenBlick.Services.Camera
     {
         int HighestFrameNumber { get; }
 
+        Task<int> PrepareEventAsync(string eventPath, CancellationToken cancellationToken = default);
         Task StartAsync(CancellationToken cancellationToken = default);
         Task StopAsync();
         Task<PersistedFrameData?> ReadFrameJpegAsync(int frameNumber, CancellationToken cancellationToken = default);
@@ -63,6 +64,25 @@ namespace BalkenBlick.Services.Camera
                 {
                     return _highestFrameNumber;
                 }
+            }
+        }
+
+        public async Task<int> PrepareEventAsync(
+            string eventPath,
+            CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+            ArgumentException.ThrowIfNullOrWhiteSpace(eventPath);
+
+            await _storageGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await EnsureStorageAsync(eventPath, cancellationToken).ConfigureAwait(false);
+                return HighestFrameNumber;
+            }
+            finally
+            {
+                _storageGate.Release();
             }
         }
 

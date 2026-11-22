@@ -20,6 +20,7 @@ namespace BalkenBlick.ViewModels
         private readonly IFramePipelineSerivce _framePipelineService;
         private readonly IDisplayService _displayService;
         private readonly ICameraService _cameraService;
+        private readonly IEventFrameSessionService _eventFrameSessionService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -60,14 +61,43 @@ namespace BalkenBlick.ViewModels
         public CameraViewModel(
             IFramePipelineSerivce framePipelineService,
             IDisplayService displayService,
-            ICameraService cameraService)
+            ICameraService cameraService,
+            IEventFrameSessionService eventFrameSessionService)
         {
             _framePipelineService = framePipelineService;
             _displayService = displayService;
             _cameraService = cameraService;
+            _eventFrameSessionService = eventFrameSessionService;
 
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
             _cameraService.CameraChanged += _cameraService_CameraChanged;
+            _eventFrameSessionService.FrameStateLoaded += OnFrameStateLoaded;
+        }
+
+        private void OnFrameStateLoaded(object? sender, EventFrameStateLoadedEventArgs e)
+        {
+            var requestId = ++_nextTimelineRequestId;
+            Interlocked.Exchange(ref _activeTimelineRequestId, requestId);
+            CancelPendingTimelineLoad(requestId);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_disposed || requestId != Interlocked.Read(ref _activeTimelineRequestId))
+                {
+                    return;
+                }
+
+                _isProgrammaticChange = true;
+                try
+                {
+                    TimelineMaximum = e.HighestFrameNumber;
+                    CurrentTimelinePosition = e.HighestFrameNumber;
+                }
+                finally
+                {
+                    _isProgrammaticChange = false;
+                }
+            });
         }
 
         private void _cameraService_CameraChanged(object? sender, EventArgs e)
@@ -257,6 +287,7 @@ namespace BalkenBlick.ViewModels
             _disposed = true;
 
             _displayService.UiUpdateEvent -= _displayService_UiUpdateEvent;
+            _eventFrameSessionService.FrameStateLoaded -= OnFrameStateLoaded;
             CancelPendingTimelineLoad();
 
             void ClearBitmap()

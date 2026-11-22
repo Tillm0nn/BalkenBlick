@@ -49,8 +49,7 @@
             </MenuItem>
             <MenuItem Header="Kamera">
                 <MenuItem Header="Kamera auswählen..."
-                          Command="{Binding OpenCameraSelectorCommand}"
-                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                          Command="{Binding OpenCameraSelectorCommand}"/>
                 <MenuItem Header="Kamera Einstellungen..."
                           Command="{Binding OpenCameraSettingsCommand}"
                           IsEnabled="{Binding CameraVm.IsActiveCamera}"/>

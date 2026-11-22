@@ -37,7 +37,9 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private int? _activeBibInputBox;
 
-        public AthleteViewModel(IAthleteService athleteService, IEventService eventService)
+        public AthleteViewModel(
+            IAthleteService athleteService,
+            IEventService eventService)
         {
             _athleteService = athleteService;
             _eventService = eventService;
@@ -155,29 +157,21 @@ namespace BalkenBlick.ViewModels
                 {
                     //Athlet mit nicht vorhandener Bib hinzufügen
                     await AddAthleteAsync(ActiveBibInputBox.Value);
+                    athlete = Athletes.FirstOrDefault(a => a.Bib == ActiveBibInputBox.Value);
                 }
             }
 
-            if (athlete != null)
+            if (athlete is null) throw new Exception("Kein Athlet ausgewählt!");
+
+            AttemptEntity attempt = await _athleteService.AddAttemptAsync(athlete.Id);
+
+            athlete.Attempts.Add(new AttemptModel
             {
-                int mkvFrameNumber = 123456789; // TODO: Replace Frame Number with Currently Displayed Frame.
-
-                AttemptEntity attempt = await _athleteService.AddAttemptAsync(new AttemptEntity
-                {
-                    AthleteEntityId = athlete.Id,
-                    AttemptNumber = athlete.Attempts.Count,
-                    Timestamp = DateTime.Now, // Relpace with current image timestamp
-                    FrameNumber = mkvFrameNumber
-                });
-
-                athlete.Attempts.Add(new AttemptModel
-                {
-                    Id = attempt.Id,
-                    AttemptNumber = athlete.Attempts.Count + 1,
-                    AttemptTime = DateTime.Now//DISPLAY SERVICE TODO NOW
-                });
-            }
-
+                Id = attempt.Id,
+                AttemptNumber = attempt.AttemptNumber,
+                AttemptTime = attempt.Timestamp
+            });
+            
             SelectedAthlete = athlete; // Set the selected athlete to the one we just added an attempt for
             ActiveBibInputBox = null; // Reset the active input box after adding an attempt
         }

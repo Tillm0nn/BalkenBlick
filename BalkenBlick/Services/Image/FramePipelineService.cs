@@ -10,6 +10,8 @@ namespace BalkenBlick.Services.Camera
 {
     public interface IFramePipelineSerivce
     {
+        bool IsRunning { get; }
+        Task ExecuteWhenStoppedAsync(Func<Task> operation, CancellationToken cancellationToken = default);
         public Task StartAsync();
         public Task StopAsync();
     }
@@ -22,6 +24,30 @@ namespace BalkenBlick.Services.Camera
         private readonly IFramePersistenceService _framePersistenceService;
         private readonly IDisplayService _DisplayService;
         private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+        private volatile bool _isRunning;
+
+        public bool IsRunning => _isRunning;
+
+        public async Task ExecuteWhenStoppedAsync(
+            Func<Task> operation,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(operation);
+            await _lifecycleGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_isRunning)
+                {
+                    throw new InvalidOperationException("Ein Event kann nur bei gestoppter Aufnahme geöffnet werden.");
+                }
+
+                await operation();
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
+        }
 
         public FramePipelineService(
             IFrameModelPoolService frameModelPoolService,
@@ -48,6 +74,7 @@ namespace BalkenBlick.Services.Camera
             await _lifecycleGate.WaitAsync();
             try
             {
+                _isRunning = true;
                 Debug.WriteLine("Starting FramePipelineService!");
                 await _frameCaptureService.StartAsync();
                 await _frameMotionDetectionService.StartAsync();
@@ -71,6 +98,7 @@ namespace BalkenBlick.Services.Camera
                 await _frameIndexingService.StopAsync();
                 await _framePersistenceService.StopAsync();
                 await _DisplayService.StopAsync();
+                _isRunning = false;
             }
             finally
             {

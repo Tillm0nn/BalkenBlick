@@ -33,6 +33,7 @@ public interface IDisplayService : IDisposable
     Task StartAsync();
     Task StopAsync();
     Task SelectFrameForDisplayAsync(int frameNumber, CancellationToken cancellationToken);
+    Task<FrameModel?> GetCurrentFrameModelAsync();
 }
 
 public class DisplayService : IDisplayService
@@ -62,6 +63,15 @@ public class DisplayService : IDisplayService
                 _timelineSelectionId++;
             }
         }
+    }
+    public DisplayService(
+        [FromKeyedServices("IndexingToDisplay")] ChannelReader<FrameModel> channelReader,
+        IFrameModelPoolService frameModelPoolService,
+        IFramePersistenceService framePersistenceService)
+    {
+        _liveFramesFromIndexingChannelReader = channelReader;
+        _frameModelPoolService = frameModelPoolService;
+        _framePersistenceService = framePersistenceService;
     }
 
     public async Task SelectFrameForDisplayAsync(int frameNumber, CancellationToken cancellationToken)
@@ -143,16 +153,6 @@ public class DisplayService : IDisplayService
             bitmap?.Dispose();
         }
     }
-    public DisplayService(
-        [FromKeyedServices("IndexingToDisplay")] ChannelReader<FrameModel> channelReader,
-        IFrameModelPoolService frameModelPoolService,
-        IFramePersistenceService framePersistenceService)
-    {
-        _liveFramesFromIndexingChannelReader = channelReader;
-        _frameModelPoolService = frameModelPoolService;
-        _framePersistenceService = framePersistenceService;
-    }
-
     public Task StartAsync()
     {
         if (_disposed) throw new ObjectDisposedException(nameof(DisplayService));
@@ -221,7 +221,6 @@ public class DisplayService : IDisplayService
                 _frameModelPoolService.ReturnFrameModel(currentFrame);
         }
     }
-
     public async Task LiveFramesLoop(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30.0));
@@ -284,7 +283,6 @@ public class DisplayService : IDisplayService
             }
         }
     }
-
     private void PublishUiUpdate(UiUpdateModel update)
     {
         var handler = UiUpdateEvent;
@@ -304,7 +302,6 @@ public class DisplayService : IDisplayService
             throw;
         }
     }
-
     public static WriteableBitmap MatToWriteableBitmap(Mat matFrame)
     {
         if (matFrame.Empty())
@@ -349,6 +346,18 @@ public class DisplayService : IDisplayService
 
         return wb;
     }
+    public Task<FrameModel?> GetCurrentFrameModelAsync()
+    {
+        lock (_currentFrameLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
+            if (_currentFrameModel is null)
+                return Task.FromResult<FrameModel?>(null);
+
+            _currentFrameModel.AddRef();
+            return Task.FromResult<FrameModel?>(_currentFrameModel);
+        }
+    }
 }
 

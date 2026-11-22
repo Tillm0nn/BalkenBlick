@@ -12,6 +12,7 @@ namespace BalkenBlick.Services.Camera
 {
     public interface IFrameIndexingService
     {
+        void SetLastFrameNumber(int frameNumber);
         Task StartAsync();
         Task StopAsync();
     }
@@ -26,7 +27,7 @@ namespace BalkenBlick.Services.Camera
         private readonly ChannelWriter<FrameModel> _persistanceFrameChannelWriter;
         private readonly ChannelWriter<FrameModel> _displayServiceFrameChannelWriter;
         private readonly IFrameModelPoolService _frameModelPoolService;
-        private int FrameNumber = 0; // TODO vom Einlesen der DB setzen
+        private int _frameNumber;
 
         public FrameIndexingService(
             [FromKeyedServices("MotionToIndexing")] ChannelReader<FrameModel> frameChannelReader,
@@ -50,15 +51,28 @@ namespace BalkenBlick.Services.Camera
             _loop = Task.Run(() => IndexingLoopAsync(_cts.Token), _cts.Token);
             return Task.CompletedTask;
         }
+
+        public void SetLastFrameNumber(int frameNumber)
+        {
+            if (frameNumber < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(frameNumber));
+            }
+
+            if (_cts is not null)
+            {
+                throw new InvalidOperationException("Die Frame-Nummer kann nur bei gestoppter Indexierung geändert werden.");
+            }
+
+            Interlocked.Exchange(ref _frameNumber, frameNumber);
+        }
+
         public async Task StopAsync()
         {
             if (_cts == null) return;
 
             var cts = _cts;
             var loop = _loop;
-
-            _cts = null;
-            _loop = null;
 
             cts.Cancel();
 
@@ -74,6 +88,8 @@ namespace BalkenBlick.Services.Camera
                 }
             }
 
+            _cts = null;
+            _loop = null;
             cts.Dispose();
 
             while (_frameChannelReader.TryRead(out var pendingFrame))
@@ -103,9 +119,9 @@ namespace BalkenBlick.Services.Camera
                 {
                     while (_frameChannelReader.TryRead(out var frame))
                     {
-                        FrameNumber++;
+                        var frameNumber = Interlocked.Increment(ref _frameNumber);
                         frame.Timestamp = DateTime.Now;
-                        frame.Number = FrameNumber;
+                        frame.Number = frameNumber;
 
 
                         frame.AddRef();
@@ -120,7 +136,7 @@ namespace BalkenBlick.Services.Camera
                         if (elapsedMs >= 1000)
                         {
                             Debug.WriteLine(
-                                $"[RATE][INDEX] fps={framesInRateWindow * 1000.0 / elapsedMs:F1} total={FrameNumber}");
+                                $"[RATE][INDEX] fps={framesInRateWindow * 1000.0 / elapsedMs:F1} total={_frameNumber}");
                             framesInRateWindow = 0;
                             rateWindowStart = rateNow;
                         }
