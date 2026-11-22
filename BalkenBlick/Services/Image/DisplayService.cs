@@ -310,22 +310,41 @@ public class DisplayService : IDisplayService
         if (matFrame.Empty())
             throw new ArgumentException("Mat ist leer.", nameof(matFrame));
 
-        // Beispiel für BGRA (4 Kanäle) -> passt direkt zu PixelFormat.Bgra8888
-        // Falls matFrame BGR (3 Kanäle) ist, vorher ggf. Cv2.CvtColor(matFrame, bgra, ColorConversionCodes.BGR2BGRA)
-        var pixelSize = new PixelSize(matFrame.Width, matFrame.Height);
+        using var bgraFrame = new Mat();
+        switch (matFrame.Channels())
+        {
+            case 3:
+                Cv2.CvtColor(matFrame, bgraFrame, ColorConversionCodes.BGR2BGRA);
+                break;
+            case 4:
+                matFrame.CopyTo(bgraFrame);
+                break;
+            default:
+                throw new ArgumentException(
+                    $"Nicht unterstützte Kanalzahl: {matFrame.Channels()}",
+                    nameof(matFrame));
+        }
+
+        var pixelSize = new PixelSize(bgraFrame.Width, bgraFrame.Height);
         var dpi = new Vector(96, 96);
         var wb = new WriteableBitmap(pixelSize, dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
 
         using var frameBuffer = wb.Lock();
-        long totalBytes = (long)matFrame.Step() * matFrame.Height;
+        var bytesPerRow = checked(pixelSize.Width * 4);
 
         unsafe
         {
-            Buffer.MemoryCopy(
-                source: (void*)matFrame.Data,
-                destination: (void*)frameBuffer.Address,
-                destinationSizeInBytes: frameBuffer.RowBytes * pixelSize.Height,
-                sourceBytesToCopy: totalBytes);
+            for (var y = 0; y < pixelSize.Height; y++)
+            {
+                var sourceRow = (byte*)bgraFrame.Data + y * bgraFrame.Step();
+                var destinationRow = (byte*)frameBuffer.Address + y * frameBuffer.RowBytes;
+
+                Buffer.MemoryCopy(
+                    sourceRow,
+                    destinationRow,
+                    frameBuffer.RowBytes,
+                    bytesPerRow);
+            }
         }
 
         return wb;
