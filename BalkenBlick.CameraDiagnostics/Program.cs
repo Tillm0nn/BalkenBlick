@@ -7,30 +7,53 @@ internal static class Program
 {
     private const int DefaultCameraIndex = 0;
     private const int DefaultTestSeconds = 10;
+    private const double DefaultManualExposure = -7.0;
+    private static readonly double[] ExposureSweepValues = [-11.0, -9.0, -7.0, -6.0, -5.0, -4.0, -3.0];
+
+    private sealed record CliOptions(
+        int CameraIndex,
+        int TestSeconds,
+        bool RunFps120Experiments,
+        bool IncludeQvga,
+        double ManualExposure,
+        bool ShowHelp);
+
+    private sealed record CaptureModeSpec(
+        string Name,
+        int Width,
+        int Height,
+        int? Fps,
+        string FourCc);
 
     private static int Main(string[] args)
     {
+        var options = ParseArgs(args);
+        if (options.ShowHelp)
+        {
+            PrintUsage();
+            return 0;
+        }
+
         Console.Write("MSMF testen? (j/N): ");
         var includeMsMf = Console.ReadLine()?.Trim().Equals("j", StringComparison.OrdinalIgnoreCase) == true;
 
-        var cameraIndex = args.Length > 0 && int.TryParse(args[0], out var parsedIndex)
-            ? parsedIndex
-            : DefaultCameraIndex;
-        var testSeconds = args.Length > 1 && int.TryParse(args[1], out var parsedSeconds)
-            ? Math.Clamp(parsedSeconds, 1, 60)
-            : DefaultTestSeconds;
-
-        Console.WriteLine($"Camera diagnostics: index={cameraIndex}, test={testSeconds}s");
+        Console.WriteLine(
+            $"Camera diagnostics: index={options.CameraIndex}, test={options.TestSeconds}s, " +
+            $"fps120Exp={options.RunFps120Experiments}, qvga={options.IncludeQvga}, " +
+            $"manualExposure={options.ManualExposure}");
         Console.WriteLine("Close BalkenBlick and other camera apps before running this test.\n");
 
-        ListDirectShowDevicesAndModes(cameraIndex);
+        ListDirectShowDevicesAndModes(options.CameraIndex);
 
-        var modes = new (string Name, int Width, int Height, int? Fps, string FourCc)[]
+        if (options.RunFps120Experiments)
         {
-            ("VGA-120-requested", 640, 480, 120, "MJPG"),
-            ("VGA-FPS-default", 640, 480, null, "MJPG")
-        };
-        var backends = new (VideoCaptureAPIs Api, string Name)[]
+            RunFps120Experiments(options, includeMsMf);
+            Console.WriteLine("\nDone. Compare FPS, identical frames, transitions/s, and Exposure values.");
+            return 0;
+        }
+
+        var modes = BuildStandardModes(options.IncludeQvga);
+        var backends = new List<(VideoCaptureAPIs Api, string Name)>
         {
             (VideoCaptureAPIs.DSHOW, "DSHOW"),
             ((VideoCaptureAPIs)1410, "WINRT"),
@@ -38,7 +61,7 @@ internal static class Program
         };
         if (includeMsMf)
         {
-            backends = backends.Append((VideoCaptureAPIs.MSMF, "MSMF")).ToArray();
+            backends.Add((VideoCaptureAPIs.MSMF, "MSMF"));
         }
 
         Console.WriteLine("\n=== OpenCV capture mode matrix ===");
@@ -46,12 +69,175 @@ internal static class Program
         {
             foreach (var mode in modes)
             {
-                TestOpenCvMode(cameraIndex, backend.Api, backend.Name, mode, testSeconds);
+                TestOpenCvMode(
+                    options.CameraIndex,
+                    backend.Api,
+                    backend.Name,
+                    mode,
+                    options.ManualExposure,
+                    options.TestSeconds);
             }
         }
 
         Console.WriteLine("\nDone. Compare throughput-only and pixel-analysis results for each FPS configuration.");
         return 0;
+    }
+
+    private static CliOptions ParseArgs(string[] args)
+    {
+        var cameraIndex = DefaultCameraIndex;
+        var testSeconds = DefaultTestSeconds;
+        var runFps120Experiments = false;
+        var includeQvga = false;
+        var manualExposure = DefaultManualExposure;
+        var showHelp = false;
+        var positionalIndex = 0;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            switch (arg)
+            {
+                case "--help":
+                case "-h":
+                case "/?":
+                    showHelp = true;
+                    break;
+
+                case "--fps120-exp":
+                case "-e":
+                    runFps120Experiments = true;
+                    break;
+
+                case "--qvga":
+                    includeQvga = true;
+                    break;
+
+                case "--exposure":
+                    if (i + 1 < args.Length &&
+                        double.TryParse(
+                            args[++i],
+                            System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            out var parsedExp))
+                    {
+                        manualExposure = parsedExp;
+                    }
+                    else if (i + 1 < args.Length && double.TryParse(args[i], out parsedExp))
+                    {
+                        manualExposure = parsedExp;
+                    }
+                    break;
+
+                default:
+                    if (arg.StartsWith("--exposure=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var raw = arg["--exposure=".Length..];
+                        if (double.TryParse(
+                                raw,
+                                System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture,
+                                out var parsedExp1) ||
+                            double.TryParse(raw, out parsedExp1))
+                        {
+                            manualExposure = parsedExp1;
+                        }
+                    }
+                    else if (!arg.StartsWith('-') && int.TryParse(arg, out var parsedPositional))
+                    {
+                        if (positionalIndex == 0)
+                        {
+                            cameraIndex = parsedPositional;
+                        }
+                        else if (positionalIndex == 1)
+                        {
+                            testSeconds = Math.Clamp(parsedPositional, 1, 60);
+                        }
+
+                        positionalIndex++;
+                    }
+                    break;
+            }
+        }
+
+        return new CliOptions(
+            cameraIndex,
+            testSeconds,
+            runFps120Experiments,
+            includeQvga,
+            manualExposure,
+            showHelp);
+    }
+
+    private static void PrintUsage()
+    {
+        Console.WriteLine("Usage: dotnet run -- [cameraIndex] [testSeconds] [options]");
+        Console.WriteLine("Options:");
+        Console.WriteLine("  --fps120-exp, -e     Run targeted 120 FPS & exposure sweep experiments");
+        Console.WriteLine("  --qvga               Include 320x240 @ 120 MJPG mode");
+        Console.WriteLine("  --exposure <value>   Set manual exposure test value (default: -7)");
+        Console.WriteLine("  --help, -h           Show this help");
+    }
+
+    private static CaptureModeSpec[] BuildStandardModes(bool includeQvga)
+    {
+        var list = new List<CaptureModeSpec>
+        {
+            new("VGA-120-requested", 640, 480, 120, "MJPG"),
+            new("VGA-FPS-default", 640, 480, null, "MJPG")
+        };
+
+        if (includeQvga)
+        {
+            list.Add(new("QVGA-120-requested", 320, 240, 120, "MJPG"));
+        }
+
+        return list.ToArray();
+    }
+
+    private static void RunFps120Experiments(CliOptions options, bool includeMsMf)
+    {
+        Console.WriteLine("\n=== Targeted 120 FPS & Exposure experiments ===");
+
+        var modes = new List<CaptureModeSpec>
+        {
+            new("VGA-120-requested", 640, 480, 120, "MJPG")
+        };
+        if (options.IncludeQvga)
+        {
+            modes.Add(new("QVGA-120-requested", 320, 240, 120, "MJPG"));
+        }
+
+        var backends = new List<(VideoCaptureAPIs Api, string Name)>
+        {
+            (VideoCaptureAPIs.DSHOW, "DSHOW")
+        };
+        if (includeMsMf)
+        {
+            backends.Add((VideoCaptureAPIs.MSMF, "MSMF"));
+        }
+
+        foreach (var backend in backends)
+        {
+            foreach (var mode in modes)
+            {
+                Console.WriteLine(
+                    $"\n--- Exposure sweep: {backend.Name}, camera {options.CameraIndex}, " +
+                    $"{mode.Name} ({mode.Width}x{mode.Height}@{mode.Fps} {mode.FourCc}) ---");
+
+                foreach (var expVal in ExposureSweepValues)
+                {
+                    TestOpenCvConfiguration(
+                        options.CameraIndex,
+                        backend.Api,
+                        backend.Name,
+                        mode,
+                        $"manual-exp({expVal:0.##})",
+                        expVal,
+                        options.TestSeconds);
+                }
+            }
+        }
     }
 
     private static void ListDirectShowDevicesAndModes(int selectedIndex)
@@ -229,7 +415,8 @@ internal static class Program
         int cameraIndex,
         VideoCaptureAPIs backend,
         string backendName,
-        (string Name, int Width, int Height, int? Fps, string FourCc) mode,
+        CaptureModeSpec mode,
+        double manualExposure,
         int testSeconds)
     {
         Console.WriteLine(
@@ -237,14 +424,21 @@ internal static class Program
             $"{mode.Width}x{mode.Height}@{mode.Fps?.ToString() ?? "backend default"} {mode.FourCc} ---");
 
         TestOpenCvConfiguration(cameraIndex, backend, backendName, mode, "auto", null, testSeconds);
-        TestOpenCvConfiguration(cameraIndex, backend, backendName, mode, "manual-1/128s", -7, testSeconds);
+        TestOpenCvConfiguration(
+            cameraIndex,
+            backend,
+            backendName,
+            mode,
+            $"manual({manualExposure:0.##})",
+            manualExposure,
+            testSeconds);
     }
 
     private static void TestOpenCvConfiguration(
         int cameraIndex,
         VideoCaptureAPIs backend,
         string backendName,
-        (string Name, int Width, int Height, int? Fps, string FourCc) mode,
+        CaptureModeSpec mode,
         string exposureMode,
         double? exposureValue,
         int testSeconds)
@@ -261,12 +455,14 @@ internal static class Program
             }
 
             var fourcc = VideoWriter.FourCC(mode.FourCc[0], mode.FourCc[1], mode.FourCc[2], mode.FourCc[3]);
+
+            // Set FourCC before resolution/FPS so the backend negotiates MJPEG cleanly.
+            var setFourcc = capture.Set(VideoCaptureProperties.FourCC, fourcc);
             var setWidth = capture.Set(VideoCaptureProperties.FrameWidth, mode.Width);
             var setHeight = capture.Set(VideoCaptureProperties.FrameHeight, mode.Height);
             var setFps = mode.Fps.HasValue
                 ? capture.Set(VideoCaptureProperties.Fps, mode.Fps.Value)
                 : (bool?)null;
-            var setFourcc = capture.Set(VideoCaptureProperties.FourCC, fourcc);
             var setAutoExposure = capture.Set(
                 VideoCaptureProperties.AutoExposure,
                 exposureValue.HasValue ? 0.25 : 0.75);
