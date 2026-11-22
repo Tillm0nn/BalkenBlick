@@ -1,4 +1,5 @@
 ﻿using BalkenBlick.Persistence;
+using BalkenBlick.Services.Image;
 using Microsoft.EntityFrameworkCore;
 using OpenCvSharp.Bioinspired;
 using System;
@@ -11,11 +12,14 @@ namespace BalkenBlick.Services
     public class AthleteService : IAthleteService
     {
         private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
+        private readonly IAttemptExport _attemptExport;
         
         public AthleteService(
-            IDbContextFactory<EventDbContext> eventDbFactory)
+            IDbContextFactory<EventDbContext> eventDbFactory,
+            IAttemptExport attemptExport)
         {
             _eventDbFactory = eventDbFactory;
+            _attemptExport = attemptExport;
         }
 
         public async Task<List<AthleteEntity>> GetAllAthletesAsync()
@@ -56,6 +60,14 @@ namespace BalkenBlick.Services
         public async Task<AttemptEntity> AddAttemptAsync(AttemptEntity attemptEntity)
         {
             using var context = _eventDbFactory.CreateDbContext();
+            
+            var athlete = await context.Athletes
+                .SingleOrDefaultAsync(a => a.Id == attemptEntity.AthleteEntityId)
+                ?? throw new InvalidOperationException(
+                    $"Athlete mit ID {attemptEntity.AthleteEntityId} wurde nicht gefunden.");
+
+            await _attemptExport.ExportAttempt(attemptEntity, athlete);
+
             context.Attempts.Add(attemptEntity);
             await context.SaveChangesAsync();
             return attemptEntity;

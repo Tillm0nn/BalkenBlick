@@ -109,7 +109,6 @@ public class DisplayService : IDisplayService
 
     public async Task LiveFramesLoop(CancellationToken cancellationToken)
     {
-
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30.0));
 
         while (await timer.WaitForNextTickAsync(cancellationToken))

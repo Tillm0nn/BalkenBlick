@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
 {
-    public partial class AthleteManagementViewModel : ObservableObject  
+    public partial class AthleteViewModel : ObservableObject  
     {
         private readonly IEventService _eventService;
         private readonly IAthleteService _athleteService;
@@ -37,7 +37,7 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private int? _activeBibInputBox;
 
-        public AthleteManagementViewModel(IAthleteService athleteService, IEventService eventService)
+        public AthleteViewModel(IAthleteService athleteService, IEventService eventService)
         {
             _athleteService = athleteService;
             _eventService = eventService;
@@ -160,16 +160,21 @@ namespace BalkenBlick.ViewModels
 
             if (athlete != null)
             {
-                athlete.Attempts.Add(new AttemptModel{AttemptNumber = athlete.Attempts.Count + 1, AttemptTime = DateTime.Now});
-
                 int mkvFrameNumber = 123456789; // TODO: Replace Frame Number with Currently Displayed Frame.
 
-                await _athleteService.AddAttemptAsync(new AttemptEntity
+                AttemptEntity attempt = await _athleteService.AddAttemptAsync(new AttemptEntity
                 {
                     AthleteEntityId = athlete.Id,
                     AttemptNumber = athlete.Attempts.Count,
-                    Timestamp = DateTime.Now,
-                    MkvFrameNumber = mkvFrameNumber
+                    Timestamp = DateTime.Now, // Relpace with current image timestamp
+                    FrameNumber = mkvFrameNumber
+                });
+
+                athlete.Attempts.Add(new AttemptModel
+                {
+                    Id = attempt.Id,
+                    AttemptNumber = athlete.Attempts.Count + 1,
+                    AttemptTime = DateTime.Now//DISPLAY SERVICE TODO NOW
                 });
             }
 

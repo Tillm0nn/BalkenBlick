@@ -11,6 +11,6 @@ namespace BalkenBlick.Persistence
 
         public int AttemptNumber { get; set; }
         public DateTime Timestamp { get; set; } = DateTime.Now;
-        public int MkvFrameNumber { get; set; }
+        public int FrameNumber { get; set; }
     }
 }

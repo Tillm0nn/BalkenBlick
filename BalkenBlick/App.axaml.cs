@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System;
 using OpenCvSharp;
 using System.Threading.Channels;
+using BalkenBlick.Services.Image;
 
 namespace BalkenBlick;
 
@@ -113,11 +114,11 @@ public partial class App : Application
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Reader);
         collection.AddSingleton<IFramePersistenceService, FramePersistenceService>();
         collection.AddSingleton<IDisplayService, DisplayService>();
-
+        collection.AddSingleton<IAttemptExport, AttemptExport>();
         collection.AddSingleton<ILogService, LogService>();
 
         // ViewModels registrieren (damit der DI-Container den IEventService automatisch übergibt)
-        collection.AddTransient<AthleteManagementViewModel>();
+        collection.AddTransient<AthleteViewModel>();
 
         collection.AddTransient<CameraPreviewViewModel>();
 

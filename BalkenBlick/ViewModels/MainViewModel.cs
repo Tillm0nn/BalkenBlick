@@ -27,7 +27,7 @@ public partial class MainViewModel : ViewModelBase
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
     [ObservableProperty]
-    private AthleteManagementViewModel _athleteVm;
+    private AthleteViewModel _athleteVm;
     [ObservableProperty]
     private CameraViewModel _cameraVm;
     //======================================================
@@ -48,7 +48,7 @@ public partial class MainViewModel : ViewModelBase
         EventSettingsViewModel eventSettingsVm,
         IEventService eventService,
         CameraViewModel cameraViewModel,
-        AthleteManagementViewModel athleteManagementViewModel,
+        AthleteViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
         ILogService logService,
         ICameraService cameraService,
