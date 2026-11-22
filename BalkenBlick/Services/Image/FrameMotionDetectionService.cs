@@ -31,8 +31,8 @@ namespace BalkenBlick.Services.Camera
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
 
         //Konfigurationsvariablen
-        private const int PreRollFrameCount = 10; // Anzahl der Frames, die vor der Bewegungserkennung gespeichert werden sollen
-        private const int PostRollFrameCount = 10; // Anzahl der Frames, die nach der Bewegungserkennung gespeichert werden sollen später über service!
+        //private const int PreRollFrameCount = 10; // Anzahl der Frames, die vor der Bewegungserkennung gespeichert werden sollen
+        //private const int PostRollFrameCount = 10; // Anzahl der Frames, die nach der Bewegungserkennung gespeichert werden sollen später über service!
         
         // Puffer und Status Variablen
         private readonly Queue<FrameModel> _preRollFrameModelQueue = new Queue<FrameModel>();
@@ -67,7 +67,8 @@ namespace BalkenBlick.Services.Camera
 
         public Task StartAsync()
         {
-            Debug.Write("Motion.StartAsync() aufgerufen");
+            Debug.WriteLine("Motion.StartAsync() aufgerufen");
+            Debug.WriteLine("");
             if (_disposed) throw new ObjectDisposedException(nameof(FrameMotionDetectionService));
             if (_cts != null) return Task.CompletedTask;
 
@@ -164,7 +165,7 @@ namespace BalkenBlick.Services.Camera
                                 }
                             }
                          
-                            _postRollCounter = PostRollFrameCount; // Wenn Bewegung erkannt wird der Counter zurückgesetzt.
+                            _postRollCounter = _appSettingsService.CurrentSettings.PostRollFrames; // Wenn Bewegung erkannt wird der Counter zurückgesetzt.
 
                             await _frameChannelWriter.WriteAsync(frame, cancellationToken); //Hier wird das aktuelle Frame, nach den preRollFrames in den Channel geschrieben.
 #if DEBUG
@@ -183,7 +184,7 @@ namespace BalkenBlick.Services.Camera
                         {
                             _preRollFrameModelQueue.Enqueue(frame);
 
-                            if (_preRollFrameModelQueue.Count() > PreRollFrameCount)
+                            if (_preRollFrameModelQueue.Count() > _appSettingsService.CurrentSettings.PreRollFrames)
                             {
                                 _frameModelPoolService.ReturnFrameModel(_preRollFrameModelQueue.Dequeue());
                             }
