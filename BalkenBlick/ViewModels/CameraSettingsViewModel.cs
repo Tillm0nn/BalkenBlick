@@ -1,5 +1,6 @@
 ﻿using BalkenBlick.Models;
 using BalkenBlick.Persistence;
+using BalkenBlick.Services;
 using BalkenBlick.Services.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,14 +15,15 @@ public partial class CameraSettingsViewModel : ViewModelBase
 {
     private readonly ILogService _logService;
     private readonly IAppSettingsService _appSettingsService;
-
+    private readonly ICameraService _cameraService;
     public AppSettingsModel CurrentAppSettings => _appSettingsService.CurrentSettings;
     
     public Action? CloseAction { get; set; }
-    public Action<CameraDeviceModel?>? SettingsAppliedAction { get; set; }
 
     [ObservableProperty]
-    private CameraDeviceModel? currentCamera;
+    private CameraDeviceModel? _currentCamera;
+    [ObservableProperty]
+    private string _codec = "MJPG";
 
     // Hilfsklasse / Record für die Auflösungs-Auswahl im Dropdown
     public record ResolutionOption(string Label, int Width, int Height);
@@ -48,22 +50,30 @@ public partial class CameraSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private double selectedFps = 30.0;
 
-    public CameraSettingsViewModel(CameraDeviceModel? cameraDeviceInfo, ILogService logService, IAppSettingsService appSettingsService)
+    public CameraSettingsViewModel(
+        ILogService logService, 
+        IAppSettingsService appSettingsService,
+        ICameraService cameraService)
     {
-        CurrentCamera = cameraDeviceInfo;
+        //CurrentCamera = cameraDeviceInfo;
         _logService = logService;
         _appSettingsService = appSettingsService;
+        _cameraService = cameraService;
+
+        CurrentCamera = _cameraService.ActiveCamera;
 
         if (CurrentCamera != null)
         {
             // Vorbelegen mit den aktuellen Werten der Kamera
             SelectedResolution = AvailableResolutions
                 .FirstOrDefault(r => r.Width == CurrentCamera.Width && r.Height == CurrentCamera.Height)
-                ?? AvailableResolutions.FirstOrDefault(r => r.Width == 1920 && r.Height == 1080);
+                ?? AvailableResolutions.FirstOrDefault(r => r.Width == 640 && r.Height == 480);
 
             SelectedFps = AvailableFpsOptions.Contains(CurrentCamera.Fps)
                 ? CurrentCamera.Fps
-                : 30.0;
+                : 120.0;
+
+            Codec = CurrentCamera.Codec;
         }
     }
 
@@ -78,17 +88,12 @@ public partial class CameraSettingsViewModel : ViewModelBase
     {
         if (SelectedResolution == null || CurrentCamera == null) return;
 
-        // Direktes Übernehmen ohne blockierenden Kamera-Test
-        var updatedCamera = new CameraDeviceModel
-        {
-            Index = CurrentCamera.Index,
-            Name = CurrentCamera.Name,
-            Width = SelectedResolution.Width,
-            Height = SelectedResolution.Height,
-            Fps = SelectedFps
-        };
+        _cameraService.ChangeCameraSettings(
+            SelectedResolution.Height,
+            SelectedResolution.Width,
+            SelectedFps,
+            Codec);
 
-        SettingsAppliedAction?.Invoke(updatedCamera);
         CloseAction?.Invoke();
     }
 }

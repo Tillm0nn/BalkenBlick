@@ -22,6 +22,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly IEventService _eventService;
     private readonly IAppSettingsService _appSettingsService;
     private readonly ILogService _logService;
+    private readonly ICameraService _cameraService;
     //======================================================
     // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
     //======================================================
@@ -41,19 +42,6 @@ public partial class MainViewModel : ViewModelBase
     private readonly Func<CameraSelectorViewModel> _cameraSelectorVmFactory;
     private readonly Func<CameraSettingsViewModel> _cameraSettingsVmFactory;
     //======================================================
-    // Kamera & Display Services 
-    //======================================================
-
-    [ObservableProperty]
-    private int? _activeCameraIndex;
-
-    [ObservableProperty]
-    private CameraDeviceModel? _activeCameraDetails;
-
-    [ObservableProperty]
-    private string? _activeCameraDisplay = "Keine Kamera ausgewählt.";
-
-    //======================================================
     //Konstruktor
     //======================================================
     public MainViewModel(
@@ -63,6 +51,7 @@ public partial class MainViewModel : ViewModelBase
         AthleteManagementViewModel athleteManagementViewModel,
         IAppSettingsService appSettingsService,
         ILogService logService,
+        ICameraService cameraService,
         IDialogService dialogService,
         Func<CameraSelectorViewModel> cameraSelectorViewModelFactory,
         Func<CameraSettingsViewModel> cameraSettingsViewModelFactory)
@@ -74,6 +63,7 @@ public partial class MainViewModel : ViewModelBase
         _athleteVm = athleteManagementViewModel;
         _appSettingsService = appSettingsService;
         _logService = logService;
+        _cameraService = cameraService;
         _dialogService = dialogService;
         _cameraSelectorVmFactory = cameraSelectorViewModelFactory;
         _cameraSettingsVmFactory = cameraSettingsViewModelFactory;
@@ -109,9 +99,8 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task OpenCameraSettings()
     {
-        if (ActiveCameraDetails == null)
+        if (_cameraService.ActiveCamera == null)
         {
-            // Optional: Verhindern, wenn noch keine Kamera gewählt wurde TODO
             return;
         }
 
@@ -134,7 +123,7 @@ public partial class MainViewModel : ViewModelBase
     // Wird automatisch vom Community Toolkit aufgerufen, wenn IsPreviewActive sich ändert
     partial void OnIsPreviewActiveChanged(bool value)
     {
-        if (value && ActiveCameraDetails != null)
+        /*if (value && ActiveCameraDetails != null)
         {
             // AN: Neues ViewModel erzeugen und den zentralen Service übergeben
             CameraPreviewVm = new CameraPreviewViewModel(
@@ -152,6 +141,6 @@ public partial class MainViewModel : ViewModelBase
 
             // WICHTIG: Dem Service Bescheid geben, damit das UI-Bild auf schwarz/leer springt
             // CameraDisplayService.UpdateUiFrame(null);
-        }
+        }*/
     }
 }

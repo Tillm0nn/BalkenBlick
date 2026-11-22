@@ -18,6 +18,7 @@ namespace BalkenBlick.Services
         CameraDeviceModel? ActiveCamera { get; } // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
         Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default);
         void SelectCamera(CameraDeviceModel camera);
+        void ChangeCameraSettings(int width, int height, double fps, string codec);
         event EventHandler? CameraChanged;
     }
     public class CameraService : ICameraService
@@ -61,6 +62,17 @@ namespace BalkenBlick.Services
 
             ActiveCamera = camera;
             Debug.WriteLine($"Kamera gewählt: [{camera.Index}] {camera.Name} ({camera.Width}x{camera.Height}, {camera.Fps}, {camera.Codec})");
+            CameraChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void ChangeCameraSettings(int width, int height, double fps, string codec)
+        {
+
+            ActiveCamera.Width = width;
+            ActiveCamera.Height = height;
+            ActiveCamera.Fps = fps;
+            ActiveCamera.Codec = codec;
+            Debug.WriteLine($"Kamera geändert: ({width}x{height}, {fps}, {codec})");
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
     }
