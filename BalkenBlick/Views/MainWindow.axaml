@@ -74,7 +74,7 @@
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <ToggleButton x:Name="PreviewToggleButton"
                                       Content="Preview"
-                                      IsChecked="{Binding IsPreviewActive}">
+                                      IsChecked="{Binding CameraVm.IsPreviewActive}">
                             <ToggleButton.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="EventSettingsVm.HasEventContext" Converter="{x:Static BoolConverters.Not}" />

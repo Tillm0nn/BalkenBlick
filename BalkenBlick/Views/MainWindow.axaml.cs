@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closed += OnClosed;
 
         // Fängt die Texteingabe ab und blockiert alles, was keine Ziffer ist
         BibSelectionBox.AddHandler(InputElement.TextInputEvent, (sender, e) =>
@@ -25,6 +26,12 @@ public partial class MainWindow : Window
         }, RoutingStrategies.Tunnel);
 
         AddHandler(InputElement.KeyDownEvent, OnToggleButtonKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private async void OnClosed(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel mainViewModel)
+            await mainViewModel.CameraVm.DisposeAsync();
     }
 
     private async void OnToggleButtonKeyDown(object? sender, KeyEventArgs e)

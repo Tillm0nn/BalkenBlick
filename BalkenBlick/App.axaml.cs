@@ -42,6 +42,8 @@ public partial class App : Application
         collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
         collection.AddSingleton<IFrameCaptureService, FrameCaptureService>(); // DECOY
+        collection.AddSingleton<ICameraPreviewService>(sp =>
+            (ICameraPreviewService)sp.GetRequiredService<IFrameCaptureService>());
         //Channel von FrameCaptureService zu FrameMotionDetectionService
         collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToMotion", (sp, key) =>
             Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
