@@ -1,0 +1,383 @@
+﻿using BalkenBlick.Models;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.Extensions.DependencyInjection;
+using OpenCvSharp;
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+
+namespace BalkenBlick.Services.Image;
+public enum CaptureState
+{
+    Uninitialized = 0,
+    Initialized = 1,
+    RunningRec = 2,
+    RunningPreview = 3,
+    Disposed = 4
+}
+public interface ICaptureService : IAsyncDisposable
+{
+    CaptureState State { get; }
+    int CurrentExposure { get; }
+    long CaptureNumber { get; }
+
+    Task InitializeAsync(int deviceIndex, int initialExposure = -7, CancellationToken cancellationToken = default);
+    Task StartLiveAsync(CancellationToken cancellationToken = default);
+    Task StartPreviewAsync(CancellationToken cancellationToken = default);
+    Task StopAsync();
+    void SetManualExposure(int exposureValue);
+}
+
+public sealed class CaptureService : ICaptureService, IAsyncDisposable
+{
+    private const int DefaultExposure = -7;
+    private const int MinExposure = -13;
+    private const int MaxExposure = -1;
+
+    private readonly ICaptureServiceBackend _captureServiceBackend; 
+    private readonly IFrameModelPoolService _frameModelPoolService;
+    private readonly ChannelReader<PooledRawFrame> _rawFrameReader; // Channel vom BackendService
+    private readonly ChannelWriter<FrameModel> _frameChannelWriterCaptureToMotion;
+    private readonly ChannelWriter<FrameModel> _frameChannelWriterCaptureToPreview;
+
+    private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+    private readonly object _exposureLock = new();
+
+    private CaptureState _state = CaptureState.Uninitialized;
+    private int _currentExposure = DefaultExposure;
+    private long _captureNumber;
+
+    private CancellationTokenSource? _loopCts;
+    private Task? _loopTask;
+
+    public CaptureService(
+        ICaptureServiceBackend captureServiceBackend,
+        IFrameModelPoolService frameModelPoolService,
+        [FromKeyedServices("CapBackendToCapService")] ChannelReader<PooledRawFrame> rawFrameReader,
+        [FromKeyedServices("CaptureToMotion")] ChannelWriter<FrameModel> frameChannelWriterCaptureToMotion,
+        [FromKeyedServices("CaptureToPreview")] ChannelWriter<FrameModel> frameChannelWriterCaptureToPreview)
+    {
+        _captureServiceBackend = captureServiceBackend;
+        _frameModelPoolService = frameModelPoolService;
+        _rawFrameReader = rawFrameReader;
+        _frameChannelWriterCaptureToMotion = frameChannelWriterCaptureToMotion;
+        _frameChannelWriterCaptureToPreview = frameChannelWriterCaptureToPreview;
+    }
+
+    public CaptureState State
+    {
+        get
+        {
+            lock (_exposureLock)
+            {
+                return _state;
+            }
+        }
+    }
+
+    public int CurrentExposure
+    {
+        get
+        {
+            lock (_exposureLock)
+            {
+                return _currentExposure;
+            }
+        }
+    }
+
+    public long CaptureNumber => Interlocked.Read(ref _captureNumber);
+
+    public async Task InitializeAsync(
+        int deviceIndex,
+        int initialExposure = DefaultExposure,
+        CancellationToken cancellationToken = default)
+    {
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+
+            if (State is CaptureState.RunningRec or CaptureState.RunningPreview)
+            {
+                throw new InvalidOperationException(
+                    $"Cannot initialize while capture is running in state '{State}'. Call StopAsync() first.");
+            }
+
+            int clampedExposure = ClampExposure(initialExposure);
+
+            await _captureServiceBackend.InitializeAsync(deviceIndex, clampedExposure, cancellationToken).ConfigureAwait(false);
+
+            lock (_exposureLock)
+            {
+                _currentExposure = clampedExposure;
+                _state = CaptureState.Initialized;
+            }
+
+            // Immer manuell, niemals Auto (auch falls der Treiber beim Öffnen Auto gesetzt hat)
+            ApplyExposureInternal(clampedExposure);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    public Task StartLiveAsync(CancellationToken cancellationToken = default)
+        => StartInternalAsync(CaptureState.RunningRec, cancellationToken);
+
+    public Task StartPreviewAsync(CancellationToken cancellationToken = default)
+        => StartInternalAsync(CaptureState.RunningPreview, cancellationToken);
+
+    private async Task StartInternalAsync(CaptureState targetState, CancellationToken cancellationToken)
+    {
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+
+            if (targetState is not (CaptureState.RunningRec or CaptureState.RunningPreview))
+                throw new ArgumentOutOfRangeException(nameof(targetState));
+
+            if (targetState == CaptureState.RunningPreview && _frameChannelWriterCaptureToPreview is null)
+            {
+                throw new InvalidOperationException(
+                    "Preview pipeline writer (_previewFrameChannelWriter) is not configured.");
+            }
+
+            if (State == targetState)
+                return;
+
+            if (State is CaptureState.RunningRec or CaptureState.RunningPreview)
+            {
+                throw new InvalidOperationException(
+                    $"Capture is already active in state '{State}'. Stop it first before switching modes.");
+            }
+
+            if (State == CaptureState.Uninitialized)
+            {
+                throw new InvalidOperationException(
+                    "CameraCaptureService is not initialized. Call InitializeAsync(...) first.");
+            }
+
+            int exposureToApply;
+            lock (_exposureLock)
+            {
+                exposureToApply = _currentExposure;
+            }
+
+            _loopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            CancellationToken loopToken = _loopCts.Token;
+
+            // Ziel-State setzen, bevor der Stream startet, damit der Loop sofort korrekt routet
+            lock (_exposureLock)
+            {
+                _state = targetState;
+            }
+
+            try
+            {
+                await _captureServiceBackend.StartStreamAsync(loopToken).ConfigureAwait(false);
+                ApplyExposureInternal(exposureToApply);
+                _loopTask = Task.Run(() => ProcessFramesLoopAsync(targetState, loopToken), loopToken);
+            }
+            catch
+            {
+                lock (_exposureLock)
+                {
+                    if (_state != CaptureState.Disposed)
+                        _state = CaptureState.Initialized;
+                }
+
+                _loopCts?.Dispose();
+                _loopCts = null;
+                throw;
+            }
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    public async Task StopAsync()
+    {
+        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (State == CaptureState.Disposed)
+                return;
+
+            if (State is not (CaptureState.RunningRec or CaptureState.RunningPreview))
+                return;
+
+            try
+            {
+                _loopCts?.Cancel();
+                await _captureServiceBackend.StopStreamAsync().ConfigureAwait(false);
+
+                if (_loopTask is not null)
+                {
+                    await _loopTask.ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Erwartet beim Beenden des Loops
+            }
+            finally
+            {
+                _loopCts?.Dispose();
+                _loopCts = null;
+                _loopTask = null;
+
+                lock (_exposureLock)
+                {
+                    if (_state != CaptureState.Disposed)
+                        _state = CaptureState.Initialized;
+                }
+            }
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Ändert die Belichtungszeit zur Laufzeit. Immer manuell, niemals Auto.
+    /// </summary>
+    public void SetManualExposure(int exposureValue)
+    {
+        int clamped = ClampExposure(exposureValue);
+
+        lock (_exposureLock)
+        {
+            if (_state == CaptureState.Disposed)
+                throw new ObjectDisposedException(nameof(CaptureService));
+
+            _currentExposure = clamped;
+
+            if (_state != CaptureState.Uninitialized)
+            {
+                _captureServiceBackend.ApplyManualExposure(clamped);
+            }
+        }
+    }
+
+    private void ApplyExposureInternal(int clampedExposure)
+    {
+        lock (_exposureLock)
+        {
+            if (_state == CaptureState.Disposed)
+                return;
+
+            _currentExposure = clampedExposure;
+            _captureServiceBackend.ApplyManualExposure(clampedExposure);
+        }
+    }
+
+    private async Task ProcessFramesLoopAsync(CaptureState activeMode, CancellationToken token)
+    {
+        ChannelWriter<FrameModel> targetWriter = activeMode == CaptureState.RunningPreview
+            ? (_frameChannelWriterCaptureToPreview ?? throw new InvalidOperationException("Preview channel writer is null."))
+            : _frameChannelWriterCaptureToMotion;
+
+        await foreach (PooledRawFrame rawFrame in _rawFrameReader.ReadAllAsync(token).ConfigureAwait(false))
+        {
+            try
+            {
+                if (rawFrame.Length <= 0)
+                    continue;
+
+                FrameModel frameModel = _frameModelPoolService.RentFrameModel();
+                long nextNumber = Interlocked.Increment(ref _captureNumber);
+                frameModel.CaptureNumber = nextNumber;
+
+                // MJPEG-/Rohdaten in frameModel.Mat dekodieren ohne zusätzliche byte[]-Allokation
+                using Mat decodedMat = Mat.FromImageData(rawFrame.WrittenReadOnlySpan, ImreadModes.Color);
+                if (decodedMat.Empty())
+                    continue;
+
+                if (frameModel.Mat is null || frameModel.Mat.IsDisposed)
+                {
+                    frameModel.Mat = decodedMat.Clone();
+                }
+                else if (frameModel.Mat.Size() == decodedMat.Size() && frameModel.Mat.Type() == decodedMat.Type())
+                {
+                    decodedMat.CopyTo(frameModel.Mat);
+                }
+                else
+                {
+                    frameModel.Mat.Dispose();
+                    frameModel.Mat = decodedMat.Clone();
+                }
+
+                await targetWriter.WriteAsync(frameModel, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+            finally
+            {
+                rawFrame.ReturnToPool();
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (State == CaptureState.Disposed)
+                return;
+
+            try
+            {
+                _loopCts?.Cancel();
+                await _captureServiceBackend.StopStreamAsync().ConfigureAwait(false);
+
+                if (_loopTask is not null)
+                {
+                    await _loopTask.ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Erwartet beim Dispose
+            }
+            finally
+            {
+                _loopCts?.Dispose();
+                _loopCts = null;
+                _loopTask = null;
+
+                lock (_exposureLock)
+                {
+                    _state = CaptureState.Disposed;
+                }
+            }
+
+            await _captureServiceBackend.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+            _lifecycleLock.Dispose();
+        }
+    }
+
+    private static int ClampExposure(int value) => Math.Clamp(value, MinExposure, MaxExposure);
+
+    private void ThrowIfDisposed()
+    {
+        if (State == CaptureState.Disposed)
+            throw new ObjectDisposedException(nameof(CaptureService));
+    }
+}

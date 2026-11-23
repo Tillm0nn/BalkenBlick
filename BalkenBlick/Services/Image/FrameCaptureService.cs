@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 using DirectShowLib;
 using System.Runtime.InteropServices;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services.Image
 {
     public interface IFrameCaptureService
     {

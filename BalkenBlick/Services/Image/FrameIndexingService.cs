@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services.Image
 {
     public interface IFrameIndexingService
     {

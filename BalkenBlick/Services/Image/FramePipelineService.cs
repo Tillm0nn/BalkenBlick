@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services.Image
 {
     public interface IFramePipelineSerivce
     {

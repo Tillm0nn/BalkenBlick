@@ -9,11 +9,13 @@ internal static class Program
     private const int DefaultTestSeconds = 10;
     private const double DefaultManualExposure = -7.0;
     private static readonly double[] ExposureSweepValues = [-11.0, -9.0, -7.0, -6.0, -5.0, -4.0, -3.0];
+    private static readonly Guid MediaSubTypeMjpg = new("47504A4D-0000-0010-8000-00AA00389B71");
 
     private sealed record CliOptions(
         int CameraIndex,
         int TestSeconds,
         bool RunFps120Experiments,
+        bool RunDshowDirect,
         bool IncludeQvga,
         double ManualExposure,
         bool ShowHelp);
@@ -39,11 +41,18 @@ internal static class Program
 
         Console.WriteLine(
             $"Camera diagnostics: index={options.CameraIndex}, test={options.TestSeconds}s, " +
-            $"fps120Exp={options.RunFps120Experiments}, qvga={options.IncludeQvga}, " +
-            $"manualExposure={options.ManualExposure}");
+            $"fps120Exp={options.RunFps120Experiments}, dshowDirect={options.RunDshowDirect}, " +
+            $"qvga={options.IncludeQvga}, manualExposure={options.ManualExposure}");
         Console.WriteLine("Close BalkenBlick and other camera apps before running this test.\n");
 
         ListDirectShowDevicesAndModes(options.CameraIndex);
+
+        if (options.RunDshowDirect)
+        {
+            RunDirectShowDirectExperiments(options);
+            Console.WriteLine("\nDone. Compare direct DirectShow MJPEG & IAMCameraControl results.");
+            return 0;
+        }
 
         if (options.RunFps120Experiments)
         {
@@ -88,6 +97,7 @@ internal static class Program
         var cameraIndex = DefaultCameraIndex;
         var testSeconds = DefaultTestSeconds;
         var runFps120Experiments = false;
+        var runDshowDirect = false;
         var includeQvga = false;
         var manualExposure = DefaultManualExposure;
         var showHelp = false;
@@ -109,21 +119,23 @@ internal static class Program
                     runFps120Experiments = true;
                     break;
 
+                case "--dshow-direct":
+                case "-d":
+                    runDshowDirect = true;
+                    break;
+
                 case "--qvga":
                     includeQvga = true;
                     break;
 
                 case "--exposure":
                     if (i + 1 < args.Length &&
-                        double.TryParse(
+                        (double.TryParse(
                             args[++i],
                             System.Globalization.NumberStyles.Float,
                             System.Globalization.CultureInfo.InvariantCulture,
-                            out var parsedExp))
-                    {
-                        manualExposure = parsedExp;
-                    }
-                    else if (i + 1 < args.Length && double.TryParse(args[i], out parsedExp))
+                            out var parsedExp) ||
+                         double.TryParse(args[i], out parsedExp)))
                     {
                         manualExposure = parsedExp;
                     }
@@ -137,10 +149,10 @@ internal static class Program
                                 raw,
                                 System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture,
-                                out var parsedExp1) ||
-                            double.TryParse(raw, out parsedExp1))
+                                out var parsedExpR) ||
+                            double.TryParse(raw, out parsedExpR))
                         {
-                            manualExposure = parsedExp1;
+                            manualExposure = parsedExpR;
                         }
                     }
                     else if (!arg.StartsWith('-') && int.TryParse(arg, out var parsedPositional))
@@ -164,6 +176,7 @@ internal static class Program
             cameraIndex,
             testSeconds,
             runFps120Experiments,
+            runDshowDirect,
             includeQvga,
             manualExposure,
             showHelp);
@@ -173,10 +186,460 @@ internal static class Program
     {
         Console.WriteLine("Usage: dotnet run -- [cameraIndex] [testSeconds] [options]");
         Console.WriteLine("Options:");
-        Console.WriteLine("  --fps120-exp, -e     Run targeted 120 FPS & exposure sweep experiments");
+        Console.WriteLine("  --dshow-direct, -d   Test DirectShow MJPEG + IAMStreamConfig + IAMCameraControl directly");
+        Console.WriteLine("  --fps120-exp, -e     Run targeted 120 FPS & exposure sweep experiments via OpenCV");
         Console.WriteLine("  --qvga               Include 320x240 @ 120 MJPG mode");
         Console.WriteLine("  --exposure <value>   Set manual exposure test value (default: -7)");
         Console.WriteLine("  --help, -h           Show this help");
+    }
+
+    private static void RunDirectShowDirectExperiments(CliOptions options)
+    {
+        Console.WriteLine("\n=== DirectShow direct (IAMStreamConfig MJPEG + IAMCameraControl) ===");
+        var devices = DsDevice.GetDevicesOfCat(FilterCategory.VideoInputDevice);
+        if (options.CameraIndex < 0 || options.CameraIndex >= devices.Length)
+        {
+            Console.WriteLine($"Camera index {options.CameraIndex} out of range (count={devices.Length}).");
+            return;
+        }
+
+        var device = devices[options.CameraIndex];
+        var modes = new List<(int Width, int Height, double TargetFps, string Label)>
+        {
+            (640, 480, 120.0, "VGA-120-MJPG")
+        };
+        if (options.IncludeQvga)
+        {
+            modes.Add((320, 240, 120.0, "QVGA-120-MJPG"));
+        }
+
+        foreach (var mode in modes)
+        {
+            var exposureTargets = new List<int?> { null };
+            exposureTargets.Add((int)Math.Round(options.ManualExposure));
+            foreach (var sweepVal in ExposureSweepValues)
+            {
+                var candidate = (int)Math.Round(sweepVal);
+                if (!exposureTargets.Contains(candidate))
+                {
+                    exposureTargets.Add(candidate);
+                }
+            }
+
+            foreach (var expTarget in exposureTargets)
+            {
+                var label = expTarget.HasValue ? $"manual({expTarget.Value})" : "auto";
+                TestDirectShowDirectOnce(
+                    device,
+                    mode.Width,
+                    mode.Height,
+                    mode.TargetFps,
+                    $"{mode.Label}/{label}",
+                    expTarget,
+                    options.TestSeconds);
+            }
+        }
+    }
+
+    private static void TestDirectShowDirectOnce(
+        DsDevice device,
+        int width,
+        int height,
+        double targetFps,
+        string testLabel,
+        int? manualExposure,
+        int testSeconds)
+    {
+        Console.WriteLine($"\n--- DirectShow Direct: {testLabel} ({width}x{height} @ ~{targetFps:F0} FPS MJPG) ---");
+
+        object? graphObj = null;
+        object? builderObj = null;
+        object? sourceObj = null;
+        object? streamConfigObj = null;
+        object? grabberObj = null;
+        object? nullRendererObj = null;
+        object? mediaControlObj = null;
+        IntPtr capsBuffer = IntPtr.Zero;
+        SampleGrabberCallback? callback = null;
+
+        try
+        {
+            var graph = (IFilterGraph2)new FilterGraph();
+            graphObj = graph;
+            var builder = (ICaptureGraphBuilder2)new CaptureGraphBuilder2();
+            builderObj = builder;
+
+            Marshal.ThrowExceptionForHR(builder.SetFiltergraph(graph));
+            Marshal.ThrowExceptionForHR(
+                graph.AddSourceFilterForMoniker(device.Mon, null, device.Name, out var source));
+            sourceObj = source;
+
+            Marshal.ThrowExceptionForHR(builder.FindInterface(
+                PinCategory.Capture,
+                DirectShowLib.MediaType.Video,
+                source,
+                typeof(IAMStreamConfig).GUID,
+                out var streamConfigObjLocal));
+            streamConfigObj = streamConfigObjLocal;
+            var streamConfig = (IAMStreamConfig)streamConfigObj;
+
+            var selectedMediaType = SelectMjpegMediaType(streamConfig, width, height, targetFps, out capsBuffer);
+            if (selectedMediaType is null)
+            {
+                Console.WriteLine($"No matching MJPEG stream format found for {width}x{height} @ ~{targetFps:F0} FPS.");
+                return;
+            }
+
+            try
+            {
+                var setFormatHr = streamConfig.SetFormat(selectedMediaType);
+                Console.WriteLine($"IAMStreamConfig.SetFormat HR: 0x{setFormatHr:X8}");
+                Marshal.ThrowExceptionForHR(setFormatHr);
+            }
+            finally
+            {
+                DsUtils.FreeAMMediaType(selectedMediaType);
+            }
+
+            if (source is IAMCameraControl cameraControl)
+            {
+                ConfigureExposureDirect(cameraControl, manualExposure);
+            }
+            else
+            {
+                Console.WriteLine("Source filter does not implement IAMCameraControl.");
+            }
+
+            var grabber = (ISampleGrabber)new SampleGrabber();
+            grabberObj = grabber;
+            var grabberFilter = (IBaseFilter)grabber;
+
+            var desiredMediaType = new AMMediaType
+            {
+                majorType = DirectShowLib.MediaType.Video,
+                subType = MediaSubType.RGB24,
+                formatType = DirectShowLib.FormatType.VideoInfo
+            };
+
+            try
+            {
+                Marshal.ThrowExceptionForHR(grabber.SetMediaType(desiredMediaType));
+            }
+            finally
+            {
+                DsUtils.FreeAMMediaType(desiredMediaType);
+            }
+
+            Marshal.ThrowExceptionForHR(graph.AddFilter(grabberFilter, "SampleGrabber"));
+
+            var nullRenderer = (IBaseFilter)new NullRenderer();
+            nullRendererObj = nullRenderer;
+            Marshal.ThrowExceptionForHR(graph.AddFilter(nullRenderer, "NullRenderer"));
+
+            Marshal.ThrowExceptionForHR(builder.RenderStream(
+                PinCategory.Capture,
+                DirectShowLib.MediaType.Video,
+                source,
+                grabberFilter,
+                nullRenderer));
+
+            var connectedMt = new AMMediaType();
+            Marshal.ThrowExceptionForHR(grabber.GetConnectedMediaType(connectedMt));
+            int connectedWidth = 0;
+            int connectedHeight = 0;
+            try
+            {
+                (connectedWidth, connectedHeight, _) = ReadVideoMode(connectedMt);
+                Console.WriteLine(
+                    $"Connected SampleGrabber format: {connectedWidth}x{connectedHeight}, Subtype={connectedMt.subType}");
+            }
+            finally
+            {
+                DsUtils.FreeAMMediaType(connectedMt);
+            }
+
+            callback = new SampleGrabberCallback(connectedWidth, connectedHeight);
+            Marshal.ThrowExceptionForHR(grabber.SetCallback(callback, 1)); // 1 = BufferCB
+            Marshal.ThrowExceptionForHR(grabber.SetBufferSamples(false));
+
+            var mediaControl = (IMediaControl)graph;
+            mediaControlObj = mediaControl;
+            Marshal.ThrowExceptionForHR(mediaControl.Run());
+
+            // Warmup for ~250 ms so first frames settle.
+            Thread.Sleep(250);
+            callback.ResetStats();
+
+            var sw = Stopwatch.StartNew();
+            Thread.Sleep(TimeSpan.FromSeconds(testSeconds));
+            sw.Stop();
+
+            mediaControl.Stop();
+
+            var stats = callback.GetSnapshot(sw.Elapsed.TotalSeconds);
+            Console.WriteLine(
+                $"DirectShow result ({sw.Elapsed.TotalSeconds:F2}s): " +
+                $"FPS={stats.Fps:F2}, frames={stats.Frames}, " +
+                $"pairs={stats.Pairs}, identical={stats.Identical}, " +
+                $"different transitions/s={stats.TransitionsPerSec:F2}, " +
+                $"cb interval avg={stats.AvgIntervalMs:F3} ms, min={stats.MinIntervalMs:F3} ms, max={stats.MaxIntervalMs:F3} ms");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"DirectShow direct test failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            try
+            {
+                if (grabberObj is ISampleGrabber sg)
+                {
+                    sg.SetCallback(null, 1);
+                }
+            }
+            catch
+            {
+                // Ignore cleanup errors on COM teardown.
+            }
+
+            try
+            {
+                if (mediaControlObj is IMediaControl mc)
+                {
+                    mc.Stop();
+                }
+            }
+            catch
+            {
+                // Ignore cleanup errors on COM teardown.
+            }
+
+            if (capsBuffer != IntPtr.Zero)
+            {
+                Marshal.FreeCoTaskMem(capsBuffer);
+            }
+
+            ReleaseComObject(mediaControlObj);
+            ReleaseComObject(nullRendererObj);
+            ReleaseComObject(grabberObj);
+            ReleaseComObject(streamConfigObj);
+            ReleaseComObject(sourceObj);
+            ReleaseComObject(builderObj);
+            ReleaseComObject(graphObj);
+        }
+    }
+
+    private static AMMediaType? SelectMjpegMediaType(
+        IAMStreamConfig streamConfig,
+        int targetWidth,
+        int targetHeight,
+        double targetFps,
+        out IntPtr capsBuffer)
+    {
+        Marshal.ThrowExceptionForHR(streamConfig.GetNumberOfCapabilities(out var modeCount, out var capabilitySize));
+        capsBuffer = Marshal.AllocCoTaskMem(capabilitySize);
+
+        AMMediaType? bestMatch = null;
+        var bestScore = double.MaxValue;
+
+        for (var i = 0; i < modeCount; i++)
+        {
+            AMMediaType? mt = null;
+            var hr = streamConfig.GetStreamCaps(i, out mt, capsBuffer);
+            if (hr < 0 || mt is not { } validMt)
+            {
+                continue;
+            }
+
+            if (validMt.subType != MediaSubTypeMjpg)
+            {
+                DsUtils.FreeAMMediaType(validMt);
+                continue;
+            }
+
+            var (w, h, fps) = ReadVideoMode(validMt);
+            var score = Math.Abs(w - targetWidth) * 1000.0
+                        + Math.Abs(h - targetHeight) * 1000.0
+                        + Math.Abs(fps - targetFps) * 10.0;
+
+            if (score < bestScore)
+            {
+                if (bestMatch is not null)
+                {
+                    DsUtils.FreeAMMediaType(bestMatch);
+                }
+
+                bestScore = score;
+                bestMatch = validMt;
+                Console.WriteLine($"Candidate [{i}]: {w}x{h} @ {fps:F2} FPS (MJPEG)");
+            }
+            else
+            {
+                DsUtils.FreeAMMediaType(validMt);
+            }
+        }
+
+        return bestMatch;
+    }
+
+    private static void ConfigureExposureDirect(IAMCameraControl cameraControl, int? manualExposure)
+    {
+        var hrRange = cameraControl.GetRange(
+            CameraControlProperty.Exposure,
+            out var min,
+            out var max,
+            out var step,
+            out var defaultVal,
+            out var capsFlags);
+
+        if (hrRange < 0)
+        {
+            Console.WriteLine($"IAMCameraControl.GetRange(Exposure) failed: 0x{hrRange:X8}");
+            return;
+        }
+
+        Console.WriteLine(
+            $"IAMCameraControl Exposure range: min={min}, max={max}, step={step}, " +
+            $"default={defaultVal}, caps={capsFlags}");
+
+        if (!manualExposure.HasValue)
+        {
+            if ((capsFlags & CameraControlFlags.Auto) != 0)
+            {
+                var hrAuto = cameraControl.Set(
+                    CameraControlProperty.Exposure,
+                    defaultVal,
+                    CameraControlFlags.Auto);
+                Console.WriteLine($"IAMCameraControl.Set(Auto, val={defaultVal}): 0x{hrAuto:X8}");
+            }
+        }
+        else
+        {
+            var clamped = Math.Clamp(manualExposure.Value, min, max);
+            if (step > 0)
+            {
+                clamped = min + (int)Math.Round((double)(clamped - min) / step) * step;
+                clamped = Math.Clamp(clamped, min, max);
+            }
+
+            var hrSet = cameraControl.Set(
+                CameraControlProperty.Exposure,
+                clamped,
+                CameraControlFlags.Manual);
+            Console.WriteLine(
+                $"IAMCameraControl.Set(Manual, requested={manualExposure.Value}, applied={clamped}): 0x{hrSet:X8}");
+        }
+
+        var hrGet = cameraControl.Get(
+            CameraControlProperty.Exposure,
+            out var currentVal,
+            out var currentFlags);
+        if (hrGet >= 0)
+        {
+            Console.WriteLine($"IAMCameraControl.Get(Exposure) -> value={currentVal}, flags={currentFlags}");
+        }
+    }
+
+    private sealed class SampleGrabberCallback(int width, int height) : ISampleGrabberCB
+    {
+        private readonly object _lock = new();
+        private readonly int _width = width;
+        private readonly int _height = height;
+        private readonly List<double> _intervalsMs = [];
+        private long _lastTimestamp;
+        private bool _hasLastTimestamp;
+        private long _frames;
+        private long _pairs;
+        private long _identical;
+        private long _transitions;
+        private byte[]? _previousRgb;
+
+        public void ResetStats()
+        {
+            lock (_lock)
+            {
+                _intervalsMs.Clear();
+                _hasLastTimestamp = false;
+                _frames = 0;
+                _pairs = 0;
+                _identical = 0;
+                _transitions = 0;
+                _previousRgb = null;
+            }
+        }
+
+        public int SampleCB(double sampleTime, IMediaSample pSample) => 0;
+
+        public int BufferCB(double sampleTime, IntPtr pBuffer, int bufferLen)
+        {
+            if (pBuffer == IntPtr.Zero || bufferLen <= 0)
+            {
+                return 0;
+            }
+
+            var now = Stopwatch.GetTimestamp();
+            var current = new byte[bufferLen];
+            Marshal.Copy(pBuffer, current, 0, bufferLen);
+
+            lock (_lock)
+            {
+                if (_hasLastTimestamp)
+                {
+                    var dtMs = (now - _lastTimestamp) * 1000.0 / Stopwatch.Frequency;
+                    _intervalsMs.Add(dtMs);
+                }
+
+                _lastTimestamp = now;
+                _hasLastTimestamp = true;
+                _frames++;
+
+                if (_previousRgb is not null && _previousRgb.Length == current.Length)
+                {
+                    _pairs++;
+                    var isIdentical = current.AsSpan().SequenceEqual(_previousRgb);
+                    if (isIdentical)
+                    {
+                        _identical++;
+                    }
+                    else
+                    {
+                        _transitions++;
+                    }
+                }
+
+                _previousRgb = current;
+            }
+
+            return 0;
+        }
+
+        public (
+            double Fps,
+            long Frames,
+            long Pairs,
+            long Identical,
+            double TransitionsPerSec,
+            double AvgIntervalMs,
+            double MinIntervalMs,
+            double MaxIntervalMs) GetSnapshot(double elapsedSeconds)
+        {
+            lock (_lock)
+            {
+                var safeSec = Math.Max(0.001, elapsedSeconds);
+                var avg = _intervalsMs.Count > 0 ? _intervalsMs.Average() : 0.0;
+                var min = _intervalsMs.Count > 0 ? _intervalsMs.Min() : 0.0;
+                var max = _intervalsMs.Count > 0 ? _intervalsMs.Max() : 0.0;
+                return (
+                    _frames / safeSec,
+                    _frames,
+                    _pairs,
+                    _identical,
+                    _transitions / safeSec,
+                    avg,
+                    min,
+                    max);
+            }
+        }
     }
 
     private static CaptureModeSpec[] BuildStandardModes(bool includeQvga)
@@ -456,7 +919,6 @@ internal static class Program
 
             var fourcc = VideoWriter.FourCC(mode.FourCc[0], mode.FourCc[1], mode.FourCc[2], mode.FourCc[3]);
 
-            // Set FourCC before resolution/FPS so the backend negotiates MJPEG cleanly.
             var setFourcc = capture.Set(VideoCaptureProperties.FourCC, fourcc);
             var setWidth = capture.Set(VideoCaptureProperties.FrameWidth, mode.Width);
             var setHeight = capture.Set(VideoCaptureProperties.FrameHeight, mode.Height);
@@ -638,7 +1100,6 @@ internal static class Program
             return "(not reported)";
         }
 
-        // Hex-only output avoids embedded control characters/newlines from backend values.
         return $"0x{code:X8}";
     }
 
@@ -657,7 +1118,7 @@ internal static class Program
 
     private static string DescribeSubtype(Guid subtype)
     {
-        if (subtype == new Guid("47504A4D-0000-0010-8000-00AA00389B71"))
+        if (subtype == MediaSubTypeMjpg)
         {
             return "MJPEG / Motion-JPEG (GUID " + subtype + ")";
         }

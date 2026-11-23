@@ -11,7 +11,7 @@ using BalkenBlick.Services;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services.Image
 {
     public sealed record PersistedFrameData(int FrameNumber, byte[] JpegBytes, DateTime? Timestamp);
 

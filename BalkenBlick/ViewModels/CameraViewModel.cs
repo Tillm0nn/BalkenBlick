@@ -3,7 +3,7 @@ using Avalonia.Threading;
 using BalkenBlick.Hepers;
 using BalkenBlick.Models;
 using BalkenBlick.Services;
-using BalkenBlick.Services.Camera;
+using BalkenBlick.Services.Image;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;

@@ -2,7 +2,7 @@
 using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services;
-using BalkenBlick.Services.Camera;
+using BalkenBlick.Services.Image;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenCvSharp.XFeatures2D;

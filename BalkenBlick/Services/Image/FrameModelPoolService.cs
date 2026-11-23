@@ -5,7 +5,7 @@ using BalkenBlick.Models;
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
 
-namespace BalkenBlick.Services.Camera
+namespace BalkenBlick.Services.Image
 {
     public interface IFrameModelPoolService
     {

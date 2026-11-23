@@ -4,7 +4,7 @@ using Avalonia.Markup.Xaml;
 using BalkenBlick.Models;
 using BalkenBlick.Persistence;
 using BalkenBlick.Services;
-using BalkenBlick.Services.Camera;
+using BalkenBlick.Services.Image;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.ViewModels;
 using BalkenBlick.Views;
@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 using System;
 using OpenCvSharp;
 using System.Threading.Channels;
-using BalkenBlick.Services.Image;
 
 namespace BalkenBlick;
 
