@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -26,7 +27,7 @@ public interface ICaptureService : IAsyncDisposable
     long CaptureNumber { get; }
 
     Task InitializeAsync(int deviceIndex, int initialExposure = -7, CancellationToken cancellationToken = default);
-    Task StartLiveAsync(CancellationToken cancellationToken = default);
+    Task StartRecAsync(CancellationToken cancellationToken = default);
     Task StartPreviewAsync(CancellationToken cancellationToken = default);
     Task StopAsync();
     void SetManualExposure(int exposureValue);
@@ -57,7 +58,7 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
     public CaptureService(
         ICaptureServiceBackend captureServiceBackend,
         IFrameModelPoolService frameModelPoolService,
-        [FromKeyedServices("CapBackendToCapService")] ChannelReader<PooledRawFrame> rawFrameReader,
+        [FromKeyedServices("CaptureBackendToCapture")] ChannelReader<PooledRawFrame> rawFrameReader,
         [FromKeyedServices("CaptureToMotion")] ChannelWriter<FrameModel> frameChannelWriterCaptureToMotion,
         [FromKeyedServices("CaptureToPreview")] ChannelWriter<FrameModel> frameChannelWriterCaptureToPreview)
     {
@@ -127,7 +128,7 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
         }
     }
 
-    public Task StartLiveAsync(CancellationToken cancellationToken = default)
+    public Task StartRecAsync(CancellationToken cancellationToken = default)
         => StartInternalAsync(CaptureState.RunningRec, cancellationToken);
 
     public Task StartPreviewAsync(CancellationToken cancellationToken = default)
@@ -287,6 +288,14 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
             ? (_frameChannelWriterCaptureToPreview ?? throw new InvalidOperationException("Preview channel writer is null."))
             : _frameChannelWriterCaptureToMotion;
 
+#if DEBUG
+        long framesInRateWindow = 0;
+        long readCallsInRateWindow = 0;
+        double readTimeMsInRateWindow = 0.0;
+        double writeWaitMsInRateWindow = 0.0;
+        long rateWindowStart = Environment.TickCount64;
+#endif
+
         await foreach (PooledRawFrame rawFrame in _rawFrameReader.ReadAllAsync(token).ConfigureAwait(false))
         {
             try
@@ -294,30 +303,55 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
                 if (rawFrame.Length <= 0)
                     continue;
 
+#if DEBUG
+                long readStart = Stopwatch.GetTimestamp();
+#endif
+
                 FrameModel frameModel = _frameModelPoolService.RentFrameModel();
                 long nextNumber = Interlocked.Increment(ref _captureNumber);
                 frameModel.CaptureNumber = nextNumber;
 
                 // MJPEG-/Rohdaten in frameModel.Mat dekodieren ohne zusätzliche byte[]-Allokation
-                using Mat decodedMat = Mat.FromImageData(rawFrame.WrittenReadOnlySpan, ImreadModes.Color);
-                if (decodedMat.Empty())
-                    continue;
+                frameModel.Mat = Mat.FromImageData(rawFrame.WrittenReadOnlySpan, ImreadModes.Color);
+#if DEBUG
+                readTimeMsInRateWindow +=
+                    (Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency;
+                readCallsInRateWindow++;
+                framesInRateWindow++;
 
-                if (frameModel.Mat is null || frameModel.Mat.IsDisposed)
-                {
-                    frameModel.Mat = decodedMat.Clone();
-                }
-                else if (frameModel.Mat.Size() == decodedMat.Size() && frameModel.Mat.Type() == decodedMat.Type())
-                {
-                    decodedMat.CopyTo(frameModel.Mat);
-                }
-                else
-                {
-                    frameModel.Mat.Dispose();
-                    frameModel.Mat = decodedMat.Clone();
-                }
+                long writeStart = Stopwatch.GetTimestamp();
+#endif
 
                 await targetWriter.WriteAsync(frameModel, token).ConfigureAwait(false);
+#if DEBUG
+                writeWaitMsInRateWindow +=
+                    (Stopwatch.GetTimestamp() - writeStart) * 1000.0 / Stopwatch.Frequency;
+
+                var rateNow = Environment.TickCount64;
+                var elapsedMs = rateNow - rateWindowStart;
+                if (elapsedMs >= 1000)
+                {
+                    double avgReadMs = readCallsInRateWindow > 0
+                        ? readTimeMsInRateWindow / readCallsInRateWindow
+                        : 0.0;
+                    double avgChannelWriteMs = framesInRateWindow > 0
+                        ? writeWaitMsInRateWindow / framesInRateWindow
+                        : 0.0;
+
+                    Debug.WriteLine(
+                        $"[RATE][CAPTURE] fps={framesInRateWindow * 1000.0 / elapsedMs:F1} " +
+                        $"total={CaptureNumber} " +
+                        $"avgReadMs={avgReadMs:F2} " +
+                        $"avgChannelWriteMs={avgChannelWriteMs:F2}");
+
+                    framesInRateWindow = 0;
+                    readCallsInRateWindow = 0;
+                    readTimeMsInRateWindow = 0.0;
+                    writeWaitMsInRateWindow = 0.0;
+                    rateWindowStart = rateNow;
+                }
+#endif
+
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

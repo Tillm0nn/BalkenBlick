@@ -19,7 +19,6 @@ namespace BalkenBlick.ViewModels
     {
         private readonly IFramePipelineSerivce _framePipelineService;
         private readonly IDisplayService _displayService;
-        private readonly ICameraPreviewService _cameraPreviewService;
         private readonly ICameraService _cameraService;
         private readonly IEventFrameSessionService _eventFrameSessionService;
         private readonly SemaphoreSlim _previewLifecycleGate = new(1, 1);
@@ -73,18 +72,15 @@ namespace BalkenBlick.ViewModels
         public CameraViewModel(
             IFramePipelineSerivce framePipelineService,
             IDisplayService displayService,
-            ICameraPreviewService cameraPreviewService,
             ICameraService cameraService,
             IEventFrameSessionService eventFrameSessionService)
         {
             _framePipelineService = framePipelineService;
             _displayService = displayService;
-            _cameraPreviewService = cameraPreviewService;
             _cameraService = cameraService;
             _eventFrameSessionService = eventFrameSessionService;
 
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
-            _cameraPreviewService.PreviewFrameAvailable += OnPreviewFrameAvailable;
             _cameraService.CameraChanged += _cameraService_CameraChanged;
             _eventFrameSessionService.FrameStateLoaded += OnFrameStateLoaded;
         }
@@ -104,11 +100,11 @@ namespace BalkenBlick.ViewModels
                     if (_framePipelineService.IsRunning)
                         throw new InvalidOperationException("Während einer Aufnahme kann kein separates Preview gestartet werden.");
 
-                    await _cameraPreviewService.StartPreviewAsync();
+                    throw new InvalidOperationException("Nit implimented ");
                 }
                 else
                 {
-                    await _cameraPreviewService.StopPreviewAsync();
+                    throw new InvalidOperationException("Nit implimented ");
                     await Dispatcher.UIThread.InvokeAsync(ClearPreviewBitmap);
                 }
             }
@@ -360,7 +356,6 @@ namespace BalkenBlick.ViewModels
             _disposed = true;
 
             _displayService.UiUpdateEvent -= _displayService_UiUpdateEvent;
-            _cameraPreviewService.PreviewFrameAvailable -= OnPreviewFrameAvailable;
             _cameraService.CameraChanged -= _cameraService_CameraChanged;
             _eventFrameSessionService.FrameStateLoaded -= OnFrameStateLoaded;
             CancelPendingTimelineLoad();
@@ -368,7 +363,7 @@ namespace BalkenBlick.ViewModels
             await _previewLifecycleGate.WaitAsync();
             try
             {
-                await _cameraPreviewService.StopPreviewAsync();
+                throw new InvalidOperationException("Nit implimented ");
             }
             catch (Exception ex)
             {

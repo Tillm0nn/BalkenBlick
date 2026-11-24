@@ -40,9 +40,34 @@ public partial class App : Application
 
         collection.AddSingleton<IFramePipelineSerivce, FramePipelineService>();
         collection.AddSingleton<IFrameModelPoolService, FrameModelPoolService>();
-        collection.AddSingleton<IFrameCaptureService, FrameCaptureService>(); // DECOY
-        collection.AddSingleton<ICameraPreviewService>(sp =>
-            (ICameraPreviewService)sp.GetRequiredService<IFrameCaptureService>());
+        //collection.AddSingleton<IFrameCaptureService, FrameCaptureService>(); // DECOY
+        
+        collection.AddSingleton<ICaptureService, CaptureService>();
+
+        //Capture Backend
+        if (OperatingSystem.IsWindows()) collection.AddSingleton<ICaptureServiceBackend, WindowsDirectShowCaptureBackend>();
+        else throw new Exception("OS not Supported");
+        
+        collection.AddKeyedSingleton<Channel<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
+        {
+            return Channel.CreateBounded<PooledRawFrame>(
+            new BoundedChannelOptions(1)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleWriter = true,
+                SingleReader = true
+            },
+            itemDropped: droppedFrame =>
+            {
+                droppedFrame.ReturnToPool();
+            });
+        });
+        collection.AddKeyedSingleton<ChannelWriter<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<PooledRawFrame>>("CaptureBackendToCapture").Writer);
+        collection.AddKeyedSingleton<ChannelReader<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<PooledRawFrame>>("CaptureBackendToCapture").Reader);
+
+
         //Channel von FrameCaptureService zu FrameMotionDetectionService
         collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToMotion", (sp, key) =>
             Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
@@ -55,6 +80,20 @@ public partial class App : Application
             sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Writer);
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("CaptureToMotion", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Reader);
+
+        collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToPreview", (sp, key) =>
+            Channel.CreateBounded<FrameModel>(new BoundedChannelOptions(10)
+            {
+                FullMode = BoundedChannelFullMode.Wait,
+                SingleWriter = true,
+                SingleReader = true
+            }));
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("CaptureToPreview", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToPreview").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("CaptureToPreview", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToPreview").Reader);
+
+
         collection.AddSingleton<IFrameMotionDetectionService, FrameMotionDetectionService>();
         //Channel von FrameMotionDetectionService zu FrameIndexingService
         collection.AddKeyedSingleton<Channel<FrameModel>>("MotionToIndexing", (sp, key) =>

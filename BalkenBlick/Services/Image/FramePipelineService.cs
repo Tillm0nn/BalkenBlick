@@ -18,7 +18,8 @@ namespace BalkenBlick.Services.Image
     public class FramePipelineService : IFramePipelineSerivce
     {
         private readonly IFrameModelPoolService _frameModelPoolService;
-        private readonly IFrameCaptureService _frameCaptureService;
+        //private readonly IFrameCaptureService _frameCaptureService;
+        private readonly ICaptureService _captureService;
         private readonly IFrameMotionDetectionService _frameMotionDetectionService;
         private readonly IFrameIndexingService _frameIndexingService;
         private readonly IFramePersistenceService _framePersistenceService;
@@ -51,14 +52,14 @@ namespace BalkenBlick.Services.Image
 
         public FramePipelineService(
             IFrameModelPoolService frameModelPoolService,
-            IFrameCaptureService frameCaptureService,
+            ICaptureService captureService,
             IFrameMotionDetectionService frameMotionDetectionService,
             IFrameIndexingService frameIndexingService,
             IFramePersistenceService framePersistanceSerivce,
             IDisplayService displayService)
         {
             _frameModelPoolService = frameModelPoolService;
-            _frameCaptureService = frameCaptureService;
+            _captureService = captureService;
             _frameMotionDetectionService = frameMotionDetectionService;
             _frameIndexingService = frameIndexingService;
             _framePersistenceService = framePersistanceSerivce;
@@ -76,7 +77,8 @@ namespace BalkenBlick.Services.Image
             {
                 _isRunning = true;
                 Debug.WriteLine("Starting FramePipelineService!");
-                await _frameCaptureService.StartAsync();
+                await _captureService.InitializeAsync(deviceIndex: 0, initialExposure: -7); // Später bei Camera Changed auslösen
+                await _captureService.StartRecAsync();
                 await _frameMotionDetectionService.StartAsync();
                 await _frameIndexingService.StartAsync();
                 await _framePersistenceService.StartAsync();
@@ -93,7 +95,8 @@ namespace BalkenBlick.Services.Image
             await _lifecycleGate.WaitAsync();
             try
             {
-                await _frameCaptureService.StopAsync();
+                await _captureService.StopAsync();
+                await _captureService.DisposeAsync();
                 await _frameMotionDetectionService.StopAsync();
                 await _frameIndexingService.StopAsync();
                 await _framePersistenceService.StopAsync();
