@@ -3,7 +3,7 @@ using Avalonia.Threading;
 using BalkenBlick.Hepers;
 using BalkenBlick.Models;
 using BalkenBlick.Services;
-using BalkenBlick.Services.Image;
+using BalkenBlick.Services.Camera;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenCvSharp;
 using System;
@@ -15,13 +15,12 @@ using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
 {
-    public partial class CameraViewModel : ObservableObject, IAsyncDisposable
+    public partial class CameraViewModel : ObservableObject
     {
         private readonly IFramePipelineSerivce _framePipelineService;
         private readonly IDisplayService _displayService;
         private readonly ICameraService _cameraService;
         private readonly IEventFrameSessionService _eventFrameSessionService;
-        private readonly SemaphoreSlim _previewLifecycleGate = new(1, 1);
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -39,16 +38,6 @@ namespace BalkenBlick.ViewModels
         private bool _isRecording;
         [ObservableProperty]
         private bool _isRecordingTransitioning;
-        private bool _isPreviewActive;
-        public bool IsPreviewActive
-        {
-            get => _isPreviewActive;
-            set
-            {
-                if (SetProperty(ref _isPreviewActive, value))
-                    _ = SetPreviewActiveAsync(value);
-            }
-        }
         [ObservableProperty]
         private string _recordingButtonText = "Aufnahme starten";
         [ObservableProperty]
@@ -83,64 +72,6 @@ namespace BalkenBlick.ViewModels
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
             _cameraService.CameraChanged += _cameraService_CameraChanged;
             _eventFrameSessionService.FrameStateLoaded += OnFrameStateLoaded;
-        }
-
-        private async Task SetPreviewActiveAsync(bool isActive)
-        {
-            await _previewLifecycleGate.WaitAsync();
-            try
-            {
-                if (isActive != IsPreviewActive)
-                    return;
-
-                if (isActive)
-                {
-                    if (_cameraService.ActiveCamera is null)
-                        throw new InvalidOperationException("Es ist keine Kamera ausgewählt.");
-                    if (_framePipelineService.IsRunning)
-                        throw new InvalidOperationException("Während einer Aufnahme kann kein separates Preview gestartet werden.");
-
-                    throw new InvalidOperationException("Nit implimented ");
-                }
-                else
-                {
-                    throw new InvalidOperationException("Nit implimented ");
-                    await Dispatcher.UIThread.InvokeAsync(ClearPreviewBitmap);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[PREVIEW-ERROR] {ex}");
-                if (isActive)
-                    Dispatcher.UIThread.Post(() => IsPreviewActive = false);
-            }
-            finally
-            {
-                _previewLifecycleGate.Release();
-            }
-        }
-
-        private void OnPreviewFrameAvailable(WriteableBitmap bitmap)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_disposed || !IsPreviewActive)
-                {
-                    bitmap.Dispose();
-                    return;
-                }
-
-                var previousBitmap = UiBitmap;
-                UiBitmap = bitmap;
-                previousBitmap?.Dispose();
-            });
-        }
-
-        private void ClearPreviewBitmap()
-        {
-            var previousBitmap = UiBitmap;
-            UiBitmap = null;
-            previousBitmap?.Dispose();
         }
 
         private void OnFrameStateLoaded(object? sender, EventFrameStateLoadedEventArgs e)
@@ -350,31 +281,26 @@ namespace BalkenBlick.ViewModels
             double newPosition = Math.Clamp(CurrentTimelinePosition + delta, 0, TimelineMaximum);
             CurrentTimelinePosition = newPosition;
         }
-        public async ValueTask DisposeAsync()
+        public void Dispose()
         {
             if (_disposed) return;
             _disposed = true;
 
             _displayService.UiUpdateEvent -= _displayService_UiUpdateEvent;
-            _cameraService.CameraChanged -= _cameraService_CameraChanged;
             _eventFrameSessionService.FrameStateLoaded -= OnFrameStateLoaded;
             CancelPendingTimelineLoad();
 
-            await _previewLifecycleGate.WaitAsync();
-            try
+            void ClearBitmap()
             {
-                throw new InvalidOperationException("Nit implimented ");
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[PREVIEW-DISPOSE-ERROR] {ex}");
-            }
-            finally
-            {
-                _previewLifecycleGate.Release();
+                var oldBitmap = UiBitmap;
+                UiBitmap = null;
+                oldBitmap?.Dispose();
             }
 
-            await Dispatcher.UIThread.InvokeAsync(ClearPreviewBitmap);
+            if (Dispatcher.UIThread.CheckAccess())
+                ClearBitmap();
+            else
+                Dispatcher.UIThread.Post(ClearBitmap);
         }
     }
 }

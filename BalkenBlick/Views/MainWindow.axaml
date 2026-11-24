@@ -17,7 +17,7 @@
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Margin" Value="2"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Padding" Value="10,4"/> 
             <Setter Property="HorizontalContentAlignment" Value="Center"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
@@ -38,34 +38,31 @@
         <!-- Menüleiste oben -->
         <Menu DockPanel.Dock="Top" Background="LightGray">
             <MenuItem Header="Event">
-                <MenuItem Header="Neu"
-                          Command="{Binding EventSettingsVm.NewEventCommand}"
-                          IsEnabled="{Binding !CameraVm.IsPreviewActive}"
-                    />
-                    <MenuItem Header="Öffnen"
-                              Command="{Binding EventSettingsVm.OpenEventCommand}"
-                              IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
-                    <MenuItem Header="Verzeichnis wählen..."
-                              Command="{Binding EventSettingsVm.ChooseDirectoryCommand}"
-                              IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
-                    <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.ExitEventCommand}" />
-                </MenuItem>
-                <MenuItem Header="Kamera">
-                    <MenuItem Header="Kamera auswählen..."
-                              Command="{Binding OpenCameraSelectorCommand}"/>
-                    <MenuItem Header="Kamera Einstellungen..."
-                              Command="{Binding OpenCameraSettingsCommand}"
-                              IsEnabled="{Binding CameraVm.IsActiveCamera}"/>
-                </MenuItem>
-            </Menu>
+                <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
+                <MenuItem Header="Öffnen"
+                          Command="{Binding EventSettingsVm.OpenEventCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                <MenuItem Header="Verzeichnis wählen..."
+                          Command="{Binding EventSettingsVm.ChooseDirectoryCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                <MenuItem Header="Schließen" Command="{Binding EventSettingsVm.ExitEventCommand}" />
+            </MenuItem>
+            <MenuItem Header="Kamera">
+                <MenuItem Header="Kamera auswählen..."
+                          Command="{Binding OpenCameraSelectorCommand}"/>
+                <MenuItem Header="Kamera Einstellungen..."
+                          Command="{Binding OpenCameraSettingsCommand}"
+                          IsEnabled="{Binding CameraVm.IsActiveCamera}"/>
+            </MenuItem>
+        </Menu>
 
         <!-- Application main, none attriube = fill -->
         <DockPanel>
-            <Border DockPanel.Dock="Top"
-                    Background="#FFE5E5"
-                    Padding="8,4"
+            <Border DockPanel.Dock="Top" 
+                    Background="#FFE5E5" 
+                    Padding="8,4" 
                     Height="40">
-
+        
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -77,14 +74,14 @@
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <ToggleButton x:Name="PreviewToggleButton"
                                       Content="Preview"
-                                      IsChecked="{Binding CameraVm.IsPreviewActive}">
+                                      IsChecked="{Binding IsPreviewActive}">
                             <ToggleButton.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="EventSettingsVm.HasEventContext" Converter="{x:Static BoolConverters.Not}" />
                                     <Binding Path="CameraVm.IsActiveCamera" />
                                 </MultiBinding>
                             </ToggleButton.IsEnabled>
-                        </ToggleButton>
+                            </ToggleButton>
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="{Binding CameraVm.RecordingButtonText}"
                                       IsChecked="{Binding CameraVm.IsRecording}">
@@ -122,16 +119,16 @@
                     </StackPanel>
                 </Grid>
             </Border>
-
+            
             <Border DockPanel.Dock="Right" Width="450" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="0">
                 <!-- Grid mit zwei Zeilen (* = nimmt jeweils die Hälfte des verfügbaren Platzes ein) -->
                 <Grid RowDefinitions="*,*">
-
+                    
                     <!-- 1. Sektion: Athleten (Zeile 0) -->
                     <Border Grid.Row="0" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,0,0,4">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Athleten" FontWeight="Bold" Margin="0,0,0,4" />
-
+                            
                             <!-- Buttons nach unten oder oben docken, damit das DataGrid den restlichen Platz füllt -->
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
                                 <Button Content="Neu"
@@ -143,7 +140,7 @@
                                         Command="{Binding AthleteVm.DeleteSelectedAthleteCommand}"
                                         Classes="Bordered"
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                        />
+                                        />    
                             </StackPanel>
 
                             <!-- DataGrid füllt den verbleibenden Platz in dieser Sektion -->
@@ -168,7 +165,7 @@
                     <Border Grid.Row="1" BorderThickness="1" BorderBrush="Gray" Padding="8" CornerRadius="4" Margin="0,4,0,0">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
-
+                            
                             <Button DockPanel.Dock="Bottom"
                                     Content="Löschen" Classes="Bordered"
                                     HorizontalAlignment="Left"
@@ -197,27 +194,27 @@
             <!-- Haupt-Anzeigebereich für Kamera und Timeline -->
             <Border Grid.Row="1" Background="#F2F2F2" CornerRadius="0" ClipToBounds="True" MinHeight="400">
                 <DockPanel>
-
+                    
                     <!-- Timeline-Slider am unteren Rand der Kamera-Ansicht -->
-                    <Grid DockPanel.Dock="Bottom"
-                          Background="#E0E0E0"
-                          Height="40"
+                    <Grid DockPanel.Dock="Bottom" 
+                          Background="#E0E0E0" 
+                          Height="40" 
                           IsVisible="{Binding CameraVm, Converter={x:Static ObjectConverters.IsNotNull}}">
 
                         <Slider Minimum="0"
-                                Maximum="{Binding CameraVm.TimelineMaximum}"
-                                Value="{Binding CameraVm.CurrentTimelinePosition}"
-                                IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                TickFrequency="1"
-                                IsSnapToTickEnabled="True"
-                                VerticalAlignment="Center"/>
+                            Maximum="{Binding CameraVm.TimelineMaximum}"
+                            Value="{Binding CameraVm.CurrentTimelinePosition}"
+                            IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                            TickFrequency="1"
+                            IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
                     <Image Source="{Binding CameraVm.UiBitmap}"
                            Stretch="Uniform"
                            PointerWheelChanged="OnImagePointerWheelChanged"/>
-
+                    
                 </DockPanel>
             </Border>
         </DockPanel>

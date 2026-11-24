@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using BalkenBlick.Services.Image;
+using BalkenBlick.Services.Camera;
 
 namespace BalkenBlick.Services;
 

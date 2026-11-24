@@ -1,5 +1,6 @@
 ﻿using BalkenBlick.Models;
 using BalkenBlick.Persistence;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Image;
 using Microsoft.EntityFrameworkCore;
 using OpenCvSharp.Bioinspired;

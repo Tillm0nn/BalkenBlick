@@ -1,5 +1,5 @@
 ﻿using BalkenBlick.Persistence;
-using BalkenBlick.Services.Image;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Settings;
 using System;
 using System.Collections.Generic;

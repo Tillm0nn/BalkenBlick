@@ -11,7 +11,7 @@ using BalkenBlick.Services;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 
-namespace BalkenBlick.Services.Image
+namespace BalkenBlick.Services.Camera
 {
     public sealed record PersistedFrameData(int FrameNumber, byte[] JpegBytes, DateTime? Timestamp);
 
@@ -460,7 +460,6 @@ namespace BalkenBlick.Services.Image
             }
 
             await CloseStorageAsync().ConfigureAwait(false);
-            Debug.WriteLine($" Frame Persistance Erstellt Verzeichnis {directory}");
             Directory.CreateDirectory(directory);
 
             var dataPath = Path.Combine(directory, "frames.bin");

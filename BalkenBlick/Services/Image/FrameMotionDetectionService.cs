@@ -11,7 +11,7 @@ using System.Linq;
 using BalkenBlick.Services.Settings;
 using System.Diagnostics;
 
-namespace BalkenBlick.Services.Image
+namespace BalkenBlick.Services.Camera
 {
     public interface IFrameMotionDetectionService
     {

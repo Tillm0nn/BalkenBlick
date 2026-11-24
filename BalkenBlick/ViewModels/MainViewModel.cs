@@ -1,5 +1,7 @@
 ﻿using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Media.Imaging;
 using BalkenBlick.Models;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Settings;
 using BalkenBlick.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -109,4 +111,36 @@ public partial class MainViewModel : ViewModelBase
             bindClose: close => popupViewModel.CloseAction = close);
     }
 
+    //======================================================
+    //Camera-Preview-Logik
+    //======================================================
+    [ObservableProperty]
+    private CameraPreviewViewModel? _cameraPreviewVm;
+
+    [ObservableProperty]
+    private bool _isPreviewActive;
+
+    // Wird automatisch vom Community Toolkit aufgerufen, wenn IsPreviewActive sich ändert
+    partial void OnIsPreviewActiveChanged(bool value)
+    {
+        /*if (value && ActiveCameraDetails != null)
+        {
+            // AN: Neues ViewModel erzeugen und den zentralen Service übergeben
+            CameraPreviewVm = new CameraPreviewViewModel(
+                cameraIndex: Convert.ToInt32(ActiveCameraIndex),
+                width: Convert.ToInt32(ActiveCameraDetails.Width),
+                height: Convert.ToInt32(ActiveCameraDetails.Height),
+                fps: Convert.ToInt32(ActiveCameraDetails.Fps)
+            );
+        }
+        else
+        {
+            // AUS: ViewModel zerstören und Kamera freigeben ("Killen")
+            CameraPreviewVm?.Dispose();
+            CameraPreviewVm = null;
+
+            // WICHTIG: Dem Service Bescheid geben, damit das UI-Bild auf schwarz/leer springt
+            // CameraDisplayService.UpdateUiFrame(null);
+        }*/
+    }
 }
