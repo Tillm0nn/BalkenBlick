@@ -15,8 +15,10 @@ using System.Text;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
+using System.Linq.Expressions;
 
 namespace BalkenBlick.Services.Camera;
+
 public class UiUpdateModel
 {
     public WriteableBitmap? UiBitmap;
@@ -92,9 +94,14 @@ public class DisplayService : IDisplayService
         FrameModel? previousFrame = null;
         try
         {
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
             (frameModel, bitmap) = await Task.Run(() =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                if (cancellationToken.IsCancellationRequested)
+                    return ((FrameModel?)null, (WriteableBitmap?)null);
+
                 var frame = _frameModelPoolService.RentFrameModel();
                 try
                 {
@@ -107,6 +114,9 @@ public class DisplayService : IDisplayService
                         throw new InvalidDataException($"Frame {frameNumber} konnte nicht dekodiert werden.");
                     decodedMat.CopyTo(frame.Mat);
 
+                    if (cancellationToken.IsCancellationRequested)
+                        return ((FrameModel?)null, (WriteableBitmap?)null);
+
                     using var stream = new MemoryStream(persistedFrame.JpegBytes);
                     return (frame, WriteableBitmap.Decode(stream));
                 }
@@ -116,6 +126,9 @@ public class DisplayService : IDisplayService
                     throw;
                 }
             }, cancellationToken);
+
+            if (frameModel is null || bitmap is null || cancellationToken.IsCancellationRequested)
+                return;
 
             lock (_currentFrameLock)
             {
@@ -221,7 +234,7 @@ public class DisplayService : IDisplayService
                 _frameModelPoolService.ReturnFrameModel(currentFrame);
         }
     }
-    public async Task LiveFramesLoop(CancellationToken cancellationToken)
+    private async Task LiveFramesLoop(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30.0));
 
@@ -283,6 +296,7 @@ public class DisplayService : IDisplayService
             }
         }
     }
+
     private void PublishUiUpdate(UiUpdateModel update)
     {
         var handler = UiUpdateEvent;

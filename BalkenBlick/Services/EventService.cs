@@ -1,11 +1,13 @@
-﻿using System;
-using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
-using BalkenBlick.Models;
+﻿using BalkenBlick.Models;
 using BalkenBlick.Persistence;
+using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Settings;
 using Microsoft.Data.Sqlite;
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.Services
 {
@@ -16,6 +18,7 @@ namespace BalkenBlick.Services
 
         event EventHandler? CurrentEventChanged; // Event das gefeuert wird, wenn sich etwas am Current Event ändert.
         event EventHandler? EventClosed; // Event das gefauert wird, wenn es kein Event mehr gibt.
+        event EventHandler<int>? FrameNumberLoaded;
 
         Task CreateNewEventAsync(string? eventName);
         Task LoadEventAsync(string eventPath);
@@ -25,17 +28,25 @@ namespace BalkenBlick.Services
     {
         private readonly IAppSettingsService _appSettingsService;
         private readonly ILogService _logService;
+        private readonly IFrameIndexingService _frameIndexingService;
+        private readonly Lazy<IFramePersistenceService> _framePersistenceService;
 
         public EventEntity? CurrentEvent { get; private set; }
         public bool HasEventContext { get; private set; } = false;
-        
+
         public event EventHandler? CurrentEventChanged;
         public event EventHandler? EventClosed;
+        public event EventHandler<int>? FrameNumberLoaded;
 
-        public EventService(IAppSettingsService appSettingsService, ILogService logService)
+        public EventService(IAppSettingsService appSettingsService,
+            ILogService logService,
+            IFrameIndexingService frameIndexingService,
+            Lazy<IFramePersistenceService> framePersistenceService)
         {
             _appSettingsService = appSettingsService;
             _logService = logService;
+            _frameIndexingService = frameIndexingService;
+            _framePersistenceService = framePersistenceService;
         }
 
         public async Task CreateNewEventAsync(string? eventName)
@@ -84,6 +95,8 @@ namespace BalkenBlick.Services
 
             HasEventContext = true;
 
+            await LoadAndSetFrameNumberAsync(eventPath);
+
             await _logService.LogAsync($"Event loaded: Name: {eventName}   Path: {eventPath}");
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -95,6 +108,14 @@ namespace BalkenBlick.Services
             EventClosed?.Invoke(this, EventArgs.Empty);
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);
             await _logService.LogAsync("Event closed.");
+        }
+
+        private async Task LoadAndSetFrameNumberAsync(string eventPath, CancellationToken cancellationToken = default)
+        {
+            int frameNumber = await _framePersistenceService.Value.PrepareEventAsync(eventPath, cancellationToken).ConfigureAwait(false);
+            _frameIndexingService.SetLastFrameNumber(frameNumber);
+
+            FrameNumberLoaded?.Invoke(this, frameNumber);
         }
     }
 }

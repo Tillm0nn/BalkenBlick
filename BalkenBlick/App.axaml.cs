@@ -16,6 +16,14 @@ using BalkenBlick.Services.Image;
 
 namespace BalkenBlick;
 
+public sealed class LazyResolver<T> : Lazy<T> where T : notnull
+{
+    public LazyResolver(IServiceProvider serviceProvider)
+        : base(serviceProvider.GetRequiredService<T>)
+    {
+    }
+}
+
 public partial class App : Application
 {
     // Eine globale Eigenschaft, um auf den ServiceProvider zuzugreifen (optional, aber praktisch)
@@ -34,7 +42,6 @@ public partial class App : Application
         collection.AddSingleton<IAppSettingsService, AppSettingsService>();
         collection.AddSingleton<ICameraService, CameraService>();
         collection.AddSingleton<IEventService, EventService>();
-        collection.AddSingleton<IEventFrameSessionService, EventFrameSessionService>();
         collection.AddSingleton<IAthleteService, AthleteService>();
         collection.AddDbContextFactory<EventDbContext>();
         //collection.AddTransient<IDialogService, DialogService>();
@@ -108,7 +115,7 @@ public partial class App : Application
                 {
                     poolService.ReturnFrameModel(droppedFrame);
                 });
-        });
+            });
         collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("IndexingToDisplay", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("IndexingToDisplay").Writer);
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("IndexingToDisplay", (sp, key) =>
@@ -143,6 +150,9 @@ public partial class App : Application
         collection.AddTransient<NewEventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
         collection.AddTransient<MainViewModel>();
+
+
+        collection.AddTransient(typeof(Lazy<>), typeof(LazyResolver<>));
 
         // Container bauen
         Services = collection.BuildServiceProvider();

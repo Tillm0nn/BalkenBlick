@@ -11,7 +11,6 @@ namespace BalkenBlick.ViewModels
     public partial class EventSettingsViewModel : ObservableObject
     {
         private readonly IEventService _eventService;
-        private readonly IEventFrameSessionService _eventFrameSessionService;
         private readonly IDialogService _dialogService;
         private readonly IAppSettingsService _appSettingsService;
         private readonly ILogService _logService;
@@ -28,13 +27,11 @@ namespace BalkenBlick.ViewModels
 
         public EventSettingsViewModel(
             IEventService eventService,
-            IEventFrameSessionService eventFrameSessionService,
             IAppSettingsService appSettingsService,
             IDialogService dialogService,
             ILogService logService)
         {
             _eventService = eventService;
-            _eventFrameSessionService = eventFrameSessionService;
             _appSettingsService = appSettingsService;
             _dialogService = dialogService;
             _logService = logService;
@@ -98,7 +95,7 @@ namespace BalkenBlick.ViewModels
             {
                 try
                 {
-                    await _eventFrameSessionService.OpenExistingEventAsync(selectedPath);
+                    await _eventService.LoadEventAsync(selectedPath);
                 }
                 catch (InvalidOperationException ex)
                 {
