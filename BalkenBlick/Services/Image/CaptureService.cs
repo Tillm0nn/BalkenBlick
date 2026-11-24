@@ -1,17 +1,14 @@
 ﻿using BalkenBlick.Models;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services.Image;
+
 public enum CaptureState
 {
     Uninitialized = 0,
@@ -20,6 +17,7 @@ public enum CaptureState
     RunningPreview = 3,
     Disposed = 4
 }
+
 public interface ICaptureService : IAsyncDisposable
 {
     CaptureState State { get; }
@@ -38,10 +36,12 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
     private const int DefaultExposure = -7;
     private const int MinExposure = -13;
     private const int MaxExposure = -1;
+    private const int TargetWidth = 640;
+    private const int TargetHeight = 480;
+    private const int TargetFps = 120;
 
-    private readonly ICaptureServiceBackend _captureServiceBackend; 
+    private readonly ICaptureServiceBackend _captureServiceBackend;
     private readonly IFrameModelPoolService _frameModelPoolService;
-    private readonly ChannelReader<PooledRawFrame> _rawFrameReader; // Channel vom BackendService
     private readonly ChannelWriter<FrameModel> _frameChannelWriterCaptureToMotion;
     private readonly ChannelWriter<FrameModel> _frameChannelWriterCaptureToPreview;
 
@@ -50,6 +50,7 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
 
     private CaptureState _state = CaptureState.Uninitialized;
     private int _currentExposure = DefaultExposure;
+    private int _deviceIndex;
     private long _captureNumber;
 
     private CancellationTokenSource? _loopCts;
@@ -58,13 +59,11 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
     public CaptureService(
         ICaptureServiceBackend captureServiceBackend,
         IFrameModelPoolService frameModelPoolService,
-        [FromKeyedServices("CaptureBackendToCapture")] ChannelReader<PooledRawFrame> rawFrameReader,
         [FromKeyedServices("CaptureToMotion")] ChannelWriter<FrameModel> frameChannelWriterCaptureToMotion,
         [FromKeyedServices("CaptureToPreview")] ChannelWriter<FrameModel> frameChannelWriterCaptureToPreview)
     {
         _captureServiceBackend = captureServiceBackend;
         _frameModelPoolService = frameModelPoolService;
-        _rawFrameReader = rawFrameReader;
         _frameChannelWriterCaptureToMotion = frameChannelWriterCaptureToMotion;
         _frameChannelWriterCaptureToPreview = frameChannelWriterCaptureToPreview;
     }
@@ -109,17 +108,20 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
                     $"Cannot initialize while capture is running in state '{State}'. Call StopAsync() first.");
             }
 
+            if (deviceIndex < 0)
+                throw new ArgumentOutOfRangeException(nameof(deviceIndex));
+
             int clampedExposure = ClampExposure(initialExposure);
 
             await _captureServiceBackend.InitializeAsync(deviceIndex, clampedExposure, cancellationToken).ConfigureAwait(false);
 
             lock (_exposureLock)
             {
+                _deviceIndex = deviceIndex;
                 _currentExposure = clampedExposure;
                 _state = CaptureState.Initialized;
             }
 
-            // Immer manuell, niemals Auto (auch falls der Treiber beim Öffnen Auto gesetzt hat)
             ApplyExposureInternal(clampedExposure);
         }
         finally
@@ -165,16 +167,17 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
                     "CameraCaptureService is not initialized. Call InitializeAsync(...) first.");
             }
 
+            int deviceIdx;
             int exposureToApply;
             lock (_exposureLock)
             {
+                deviceIdx = _deviceIndex;
                 exposureToApply = _currentExposure;
             }
 
             _loopCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             CancellationToken loopToken = _loopCts.Token;
 
-            // Ziel-State setzen, bevor der Stream startet, damit der Loop sofort korrekt routet
             lock (_exposureLock)
             {
                 _state = targetState;
@@ -184,7 +187,12 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
             {
                 await _captureServiceBackend.StartStreamAsync(loopToken).ConfigureAwait(false);
                 ApplyExposureInternal(exposureToApply);
-                _loopTask = Task.Run(() => ProcessFramesLoopAsync(targetState, loopToken), loopToken);
+
+                _loopTask = Task.Factory.StartNew(
+                    () => ProcessFramesLoopAsync(deviceIdx, targetState, loopToken).GetAwaiter().GetResult(),
+                    loopToken,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
             }
             catch
             {
@@ -282,11 +290,22 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
         }
     }
 
-    private async Task ProcessFramesLoopAsync(CaptureState activeMode, CancellationToken token)
+    private async Task ProcessFramesLoopAsync(int deviceIndex, CaptureState activeMode, CancellationToken token)
     {
         ChannelWriter<FrameModel> targetWriter = activeMode == CaptureState.RunningPreview
             ? (_frameChannelWriterCaptureToPreview ?? throw new InvalidOperationException("Preview channel writer is null."))
             : _frameChannelWriterCaptureToMotion;
+
+        using var capture = new VideoCapture(deviceIndex, VideoCaptureAPIs.DSHOW);
+        if (!capture.IsOpened())
+        {
+            throw new InvalidOperationException($"Could not open camera {deviceIndex} with VideoCaptureAPIs.DSHOW.");
+        }
+
+        capture.Set(VideoCaptureProperties.FourCC, VideoWriter.FourCC('M', 'J', 'P', 'G'));
+        capture.Set(VideoCaptureProperties.FrameWidth, TargetWidth);
+        capture.Set(VideoCaptureProperties.FrameHeight, TargetHeight);
+        capture.Set(VideoCaptureProperties.Fps, TargetFps);
 
 #if DEBUG
         long framesInRateWindow = 0;
@@ -296,23 +315,36 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
         long rateWindowStart = Environment.TickCount64;
 #endif
 
-        await foreach (PooledRawFrame rawFrame in _rawFrameReader.ReadAllAsync(token).ConfigureAwait(false))
+        using var frame = new Mat();
+
+        while (!token.IsCancellationRequested)
         {
             try
             {
-                if (rawFrame.Length <= 0)
-                    continue;
-
 #if DEBUG
                 long readStart = Stopwatch.GetTimestamp();
 #endif
+                bool ok = capture.Read(frame);
+                if (!ok || frame.Empty())
+                    continue;
 
                 FrameModel frameModel = _frameModelPoolService.RentFrameModel();
                 long nextNumber = Interlocked.Increment(ref _captureNumber);
                 frameModel.CaptureNumber = nextNumber;
 
-                // MJPEG-/Rohdaten in frameModel.Mat dekodieren ohne zusätzliche byte[]-Allokation
-                frameModel.Mat = Mat.FromImageData(rawFrame.WrittenReadOnlySpan, ImreadModes.Color);
+                if (frameModel.Mat is null || frameModel.Mat.IsDisposed)
+                {
+                    frameModel.Mat = frame.Clone();
+                }
+                else if (frameModel.Mat.Size() == frame.Size() && frameModel.Mat.Type() == frame.Type())
+                {
+                    frame.CopyTo(frameModel.Mat);
+                }
+                else
+                {
+                    frameModel.Mat.Dispose();
+                    frameModel.Mat = frame.Clone();
+                }
 #if DEBUG
                 readTimeMsInRateWindow +=
                     (Stopwatch.GetTimestamp() - readStart) * 1000.0 / Stopwatch.Frequency;
@@ -321,7 +353,6 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
 
                 long writeStart = Stopwatch.GetTimestamp();
 #endif
-
                 await targetWriter.WriteAsync(frameModel, token).ConfigureAwait(false);
 #if DEBUG
                 writeWaitMsInRateWindow +=
@@ -351,15 +382,10 @@ public sealed class CaptureService : ICaptureService, IAsyncDisposable
                     rateWindowStart = rateNow;
                 }
 #endif
-
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 break;
-            }
-            finally
-            {
-                rawFrame.ReturnToPool();
             }
         }
     }

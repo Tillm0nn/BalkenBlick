@@ -47,25 +47,6 @@ public partial class App : Application
         //Capture Backend
         if (OperatingSystem.IsWindows()) collection.AddSingleton<ICaptureServiceBackend, WindowsDirectShowCaptureBackend>();
         else throw new Exception("OS not Supported");
-        
-        collection.AddKeyedSingleton<Channel<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
-        {
-            return Channel.CreateBounded<PooledRawFrame>(
-            new BoundedChannelOptions(1)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleWriter = true,
-                SingleReader = true
-            },
-            itemDropped: droppedFrame =>
-            {
-                droppedFrame.ReturnToPool();
-            });
-        });
-        collection.AddKeyedSingleton<ChannelWriter<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
-            sp.GetRequiredKeyedService<Channel<PooledRawFrame>>("CaptureBackendToCapture").Writer);
-        collection.AddKeyedSingleton<ChannelReader<PooledRawFrame>>("CaptureBackendToCapture", (sp, key) =>
-            sp.GetRequiredKeyedService<Channel<PooledRawFrame>>("CaptureBackendToCapture").Reader);
 
 
         //Channel von FrameCaptureService zu FrameMotionDetectionService
