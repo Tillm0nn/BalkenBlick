@@ -34,6 +34,19 @@ namespace BalkenBlick.Services
             _appSettingsService = appSettingsService;
         }
 
+        /// <summary>
+        /// Asynchronously retrieves all available cameras using the platform-specific camera detection implementation.
+        /// Supports Windows (DirectShow), macOS (AVFoundation) and Linux (Video4Linux2).
+        /// </summary>
+        /// <param name="cancellationToken">
+        /// Token used to cancel the camera enumeration.
+        /// </param>
+        /// <returns>
+        /// A task representing the asynchronous operation, containing a list of detected cameras.
+        /// </returns>
+        /// <exception cref="PlatformNotSupportedException">
+        /// Thrown when camera detection is not supported on the current operating system.
+        /// </exception>     
         public async Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default)
         {
             if (OperatingSystem.IsWindows())
@@ -55,6 +68,11 @@ namespace BalkenBlick.Services
                 "Camera detection is not supported on this platform.");
         }
 
+        /// <summary>
+        /// Selects the specified camera as the active camera and raises the
+        /// <see cref="CameraChanged"/> event to notify subscribers about the change.
+        /// </summary>
+        /// <param name="camera">The camera to select. If null, no action is performed.</param>
         public void SelectCamera(CameraDeviceModel camera)
         {
             if (camera == null) 
@@ -65,6 +83,15 @@ namespace BalkenBlick.Services
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Updates the capture settings of the currently active camera and raises the
+        /// <see cref="CameraChanged"/> event to notify subscribers about the changes.
+        /// If no camera is active, no action is performed.
+        /// </summary>
+        /// <param name="width">The desired video frame width in pixels.</param>
+        /// <param name="height">The desired video frame height in pixels.</param>
+        /// <param name="fps">The desired frame rate in frames per second.</param>
+        /// <param name="codec">The desired video codec.</param>
         public void ChangeCameraSettings(int width, int height, double fps, string codec)
         {
             if (ActiveCamera == null)
@@ -77,6 +104,15 @@ namespace BalkenBlick.Services
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Enumerates all available video input devices using DirectShow.
+        /// </summary>
+        /// <param name="cancellationToken">
+        /// Token used to cancel the camera enumeration.
+        /// </param>
+        /// <returns>
+        /// A list of detected cameras with their respective indices, names and device paths.
+        /// </returns>
         private static IReadOnlyList<CameraDeviceModel> GetWindowsCameras(CancellationToken cancellationToken)
         {
             var foundCameras = new List<CameraDeviceModel>();
@@ -99,6 +135,16 @@ namespace BalkenBlick.Services
             return foundCameras;
         }
 
+        /// <summary>
+        /// Enumerates available cameras on macOS using the AVFoundation backend of OpenCV.
+        /// Cameras are identified by their OpenCV device indices.
+        /// </summary>
+        /// <param name="cancellationToken">
+        /// Token used to cancel the camera enumeration.
+        /// </param>
+        /// <returns>
+        /// A list of detected cameras with their respective OpenCV indices.
+        /// </returns>
         private static IReadOnlyList<CameraDeviceModel> GetMacCameras(CancellationToken cancellationToken)
         {
             var foundCameras = new List<CameraDeviceModel>();
@@ -135,6 +181,16 @@ namespace BalkenBlick.Services
             return foundCameras;
         }
 
+        /// <summary>
+        /// Enumerates available cameras on Linux using the Video4Linux2 (V4L2) backend of OpenCV.
+        /// Camera devices are discovered through the /dev/video* device files.
+        /// </summary>
+        /// <param name="cancellationToken">
+        /// Token used to cancel the camera enumeration.
+        /// </param>
+        /// <returns>
+        /// A list of detected cameras with their respective OpenCV indices and device paths.
+        /// </returns>
         private static IReadOnlyList<CameraDeviceModel> GetLinuxCameras(CancellationToken cancellationToken)
         {
             var foundCameras = new List<CameraDeviceModel>();
