@@ -68,7 +68,7 @@ jobs:
 
       # 6. Dateien für den Release packen (macOS)
       - name: Create ZIP (macOS)
-        if: matrix.target.os == 'macos'
+        if: startsWith(matrix.target.os, 'macos')
         run: cd ./publish-output && zip -r ../${{ matrix.target.archive_name }} .
 
       # 7. Upload in den GitHub Release
