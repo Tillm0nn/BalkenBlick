@@ -7,6 +7,8 @@ using OpenCvSharp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,25 +36,23 @@ namespace BalkenBlick.Services
 
         public async Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default)
         {
-            var foundCameras = new List<CameraDeviceModel>();
-
-            DsDevice[] systemCameras = DsDevice.GetDevicesOfCat(FilterCategory.VideoInputDevice);
-
-            for (int i = 0; i < systemCameras.Length; i++)
+            if (OperatingSystem.IsWindows())
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var foundCamera = new CameraDeviceModel
-                {
-                    Index = i,
-                    Name = systemCameras[i].Name,
-                    DevicePath = systemCameras[i].DevicePath
-                    //TODO Auflösung und FrameRate abfragen
-                };
-
-                foundCameras.Add(foundCamera);
+                return GetWindowsCameras(cancellationToken);
             }
-            return foundCameras;
+
+            if (OperatingSystem.IsMacOS())
+            {
+                return GetMacCameras(cancellationToken);
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                return GetLinuxCameras(cancellationToken);
+            }
+
+            throw new PlatformNotSupportedException(
+                "Camera detection is not supported on this platform.");
         }
 
         public void SelectCamera(CameraDeviceModel camera)
@@ -75,6 +75,117 @@ namespace BalkenBlick.Services
             ActiveCamera.Codec = codec;
             Debug.WriteLine($"Kamera geändert: ({width}x{height}, {fps}, {codec})");
             CameraChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private static IReadOnlyList<CameraDeviceModel> GetWindowsCameras(CancellationToken cancellationToken)
+        {
+            var foundCameras = new List<CameraDeviceModel>();
+            DsDevice[] systemCameras = DsDevice.GetDevicesOfCat(FilterCategory.VideoInputDevice);
+
+            for (int i = 0; i < systemCameras.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var foundCamera = new CameraDeviceModel
+                {
+                    Index = i,
+                    Name = systemCameras[i].Name,
+                    DevicePath = systemCameras[i].DevicePath
+                    //TODO Auflösung und FrameRate abfragen
+                };
+
+                foundCameras.Add(foundCamera);
+            }
+            return foundCameras;
+        }
+
+        private static IReadOnlyList<CameraDeviceModel> GetMacCameras(CancellationToken cancellationToken)
+        {
+            var foundCameras = new List<CameraDeviceModel>();
+            
+            // Maximale Anzahl zu prüfender Kameraindizes
+            const int maxCameraIndex = 10;
+
+            for (int i = 0; i < maxCameraIndex; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                try
+                {
+                    using var capture = new VideoCapture(
+                        i,
+                        VideoCaptureAPIs.AVFOUNDATION);
+
+                    if (!capture.IsOpened())
+                        continue;
+
+                    foundCameras.Add(new CameraDeviceModel
+                    {
+                        Index = i,
+                        Name = $"Camera {i}",
+                        DevicePath = string.Empty
+                    });
+                }
+                catch (OpenCvSharpException)
+                {
+                    // Kameraindex nicht verfügbar
+                }
+            }
+            
+            return foundCameras;
+        }
+
+        private static IReadOnlyList<CameraDeviceModel> GetLinuxCameras(CancellationToken cancellationToken)
+        {
+            var foundCameras = new List<CameraDeviceModel>();
+
+            var videoDevices = Directory.GetFiles("/dev", "video*")
+                .Select(path => new
+                {
+                    Path = path,
+                    Name = Path.GetFileName(path)
+                })
+                .Select(device =>
+                {
+                    var number = device.Name.Substring("video".Length);
+
+                    return int.TryParse(number, out int index)
+                        ? new { device.Path, Index = (int?)index }
+                        : new { device.Path, Index = (int?)null };
+                })
+                .Where(device => device.Index.HasValue)
+                .OrderBy(device => device.Index)
+                .ToList();
+
+            foreach (var device in videoDevices)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                int index = device.Index!.Value;
+
+                try
+                {
+                    using var capture = new VideoCapture(
+                        index,
+                        VideoCaptureAPIs.V4L2);
+
+                    if (!capture.IsOpened())
+                        continue;
+
+                    foundCameras.Add(new CameraDeviceModel
+                    {
+                        Index = index,
+                        Name = $"Camera {index}",
+                        DevicePath = device.Path
+                    });
+                }
+                catch (OpenCvSharpException)
+                {
+                    // Gerät konnte nicht geöffnet werden
+                }
+            }
+
+            return foundCameras;
         }
     }
 }
