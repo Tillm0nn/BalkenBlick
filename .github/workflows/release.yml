@@ -48,7 +48,8 @@ jobs:
       # 3. Projekt kompilieren & publizieren (Sucht automatisch nach der .csproj)
       - name: Publish App
         run: >
-          dotnet publish -c Release 
+          dotnet publish BalkenBlick/BalkenBlick.csproj
+          -c Release 
           -r ${{ matrix.target.runtime }} 
           --self-contained true 
           -p:PublishSingleFile=true 
