@@ -158,9 +158,14 @@ namespace BalkenBlick.Services.Camera
                 Debug.WriteLine("VideoCapture wird initialisiert...");
                 var api = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                     ? VideoCaptureAPIs.DSHOW
-                    : VideoCaptureAPIs.ANY;
+                    : OperatingSystem.IsMacOS()
+                        ? VideoCaptureAPIs.AVFOUNDATION
+                        : OperatingSystem.IsLinux()
+                            ? VideoCaptureAPIs.V4L2
+                            : VideoCaptureAPIs.ANY;
 
                 var capture = new VideoCapture(deviceModel.Index, api);
+
                 if (!capture.IsOpened())
                 {
                     capture.Dispose();
@@ -187,7 +192,7 @@ namespace BalkenBlick.Services.Camera
                 double actualExposure = capture.Get(VideoCaptureProperties.Exposure);
                 double actualGain = capture.Get(VideoCaptureProperties.Gain);
                 double actualBrightness = capture.Get(VideoCaptureProperties.Brightness);
-                Debug.WriteLine($"Tatsächliche Einstellungen: {actualWidth}x{actualHeight} @ {actualFps} FPS, Auto{actualAutoExposure} Ex: {actualExposure} Gain: {actualGain} Brightness {actualBrightness}");
+                Debug.WriteLine($"API: {api} Tatsächliche Einstellungen: {actualWidth}x{actualHeight} @ {actualFps} FPS, Auto{actualAutoExposure} Ex: {actualExposure} Gain: {actualGain} Brightness {actualBrightness}");
 
                 return capture;
             }).ConfigureAwait(false);
