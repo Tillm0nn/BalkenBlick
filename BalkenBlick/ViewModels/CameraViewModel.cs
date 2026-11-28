@@ -9,6 +9,7 @@ using OpenCvSharp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection.Metadata.Ecma335;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,7 @@ namespace BalkenBlick.ViewModels
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
         private bool _ignoreRecordingChange;
+        private bool _ignorePreviewChange;
         private CancellationTokenSource? _loadFrameCts;
         private long _nextTimelineRequestId;
         private long _activeTimelineRequestId;
@@ -37,6 +39,10 @@ namespace BalkenBlick.ViewModels
             "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
         [ObservableProperty]
         private bool _isPreview;
+        [ObservableProperty]
+        private bool _isPreviewTransitioning;
+        [ObservableProperty]
+        private string _previewButtonText = "Preview starten";
         [ObservableProperty]
         private bool _isRecording;
         [ObservableProperty]
@@ -81,11 +87,54 @@ namespace BalkenBlick.ViewModels
     
         partial void OnIsPreviewChanged(bool value)
         {
-            if(value) _frameCaptureService.StartAsync(CaptureMode.Preview);
-            else _frameCaptureService.StopAsync();
-            
-            _ = _displayService.SetPreview(value);
+            if (!_ignorePreviewChange)
+            {
+                _ = SetPreviewAsync(value);
+            }
         }
+
+        private async Task SetPreviewAsync(bool shouldPreview)
+        {
+            IsPreviewTransitioning = true;
+            PreviewButtonText = shouldPreview ? "Preview startet…" : "Preview stoppt…";
+
+            try
+            {
+                if (shouldPreview)
+                {
+                    await _frameCaptureService.StartAsync(CaptureMode.Preview);
+                    _ = _displayService.SetPreview(shouldPreview);
+                    PreviewButtonText = "Preview stoppen";
+                }
+                else
+                {
+                    await _frameCaptureService.StopAsync();
+                    _ = _displayService.SetPreview(shouldPreview);
+                    PreviewButtonText = "Preview starten";
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[PREVIEW-ERROR] {ex}");
+
+                _ignorePreviewChange = true;
+                try
+                {
+                    IsPreview = !shouldPreview;
+                }
+                finally
+                {
+                    _ignorePreviewChange = false;
+                }
+
+                PreviewButtonText = "Preview Fehler";
+            }
+            finally
+            {
+                IsPreviewTransitioning = false;
+            }
+        }
+
         private void OnFrameStateLoaded(object? sender, int e)
         {
             var requestId = ++_nextTimelineRequestId;

@@ -14,5 +14,6 @@ namespace BalkenBlick.Services
         Task DeleteAthleteAsync(int athleteId);
         Task<AttemptEntity> AddAttemptAsync(int athleteId);
         Task DeleteAttemptAsync(int attemptId);
+        Task JumpToAttemptAsync(int attemptId);
     }
 }

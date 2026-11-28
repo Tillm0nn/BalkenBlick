@@ -344,6 +344,7 @@ namespace BalkenBlick.Services.Camera
 #endif
             }
         }
+        
         public void Dispose()
         {
             if (_disposed)

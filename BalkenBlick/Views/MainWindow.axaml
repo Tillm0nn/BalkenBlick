@@ -101,15 +101,16 @@
                     <!-- 1. Linksbündige Elemente -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                         <ToggleButton x:Name="PreviewToggleButton"
-                                      Content="Preview"
+                                      Content="{Binding CameraVm.PreviewButtonText}"
                                       IsChecked="{Binding CameraVm.IsPreview}">
                             <ToggleButton.IsEnabled>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="EventSettingsVm.HasEventContext" Converter="{x:Static BoolConverters.Not}" />
                                     <Binding Path="CameraVm.IsActiveCamera" />
+                                    <Binding Path="CameraVm.IsPreviewTransitioning" Converter="{x:Static BoolConverters.Not}" />
                                 </MultiBinding>
                             </ToggleButton.IsEnabled>
-                            </ToggleButton>
+                        </ToggleButton>
                         <ToggleButton x:Name="RecordingToggleButton"
                                       Content="{Binding CameraVm.RecordingButtonText}"
                                       IsChecked="{Binding CameraVm.IsRecording}">
@@ -194,14 +195,19 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
                             
-                            <Button DockPanel.Dock="Bottom"
-                                    Content="Löschen" Classes="Bordered"
-                                    HorizontalAlignment="Left"
-                                    Margin="0,4,0,0"
-                                    Command="{Binding AthleteVm.DeleteSelectedAttemptCommand}"
-                                    IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Content="Löschen" Classes="Bordered"
+                                        HorizontalAlignment="Left"
+                                        Margin="0,4,0,0"
+                                        Command="{Binding AthleteVm.DeleteSelectedAttemptCommand}"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
                                     />
-
+                                <Button Content="Zu Versuch springen..."
+                                        Command="{Binding AthleteVm.JumpToAttempt}"
+                                        Classes="Bordered"
+                                        IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                                        />  
+                            </StackPanel>
                             <DataGrid x:Name="AttemptsGrid"
                                       IsReadOnly="True"
                                       GridLinesVisibility="All"

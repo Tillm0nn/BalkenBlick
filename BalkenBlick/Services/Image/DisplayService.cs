@@ -249,7 +249,7 @@ public class DisplayService : IDisplayService
 
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            if (!_frameChannelReaderCaptureToDisplay.TryRead(out var frame))
+            if (!_liveFramesFromIndexingChannelReader.TryRead(out var frame))
                 continue;
             WriteableBitmap? bitmap = null;
             FrameModel? previousFrame = null;

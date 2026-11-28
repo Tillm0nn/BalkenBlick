@@ -177,7 +177,7 @@ namespace BalkenBlick.ViewModels
         }
 
         [RelayCommand]
-        private async Task DeleteSelectedAttemptAsync()
+        public async Task DeleteSelectedAttemptAsync()
         {
 
             Debug.WriteLine($"DeleteSelectedAttemptAsync called. SelectedAthlete: {SelectedAthlete?.AthleteName}, SelectedAttempt: {SelectedAttempt?.AttemptNumber}");
@@ -194,6 +194,17 @@ namespace BalkenBlick.ViewModels
                 
                 // Reset the selected attempt
                 SelectedAttempt = null;
+            }
+        }
+
+        [RelayCommand]
+        public async Task JumpToAttempt()
+        {
+            var attempt = SelectedAttempt;
+
+            if (attempt != null)
+            {
+                await _athleteService.JumpToAttemptAsync(attempt.Id);
             }
         }
     }

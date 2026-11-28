@@ -7,6 +7,7 @@ using OpenCvSharp.Bioinspired;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace BalkenBlick.Services
@@ -16,7 +17,7 @@ namespace BalkenBlick.Services
         private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
         private readonly IAttemptExport _attemptExport;
         private readonly IDisplayService _displayService;
-        
+
         public AthleteService(
             IDbContextFactory<EventDbContext> eventDbFactory,
             IAttemptExport attemptExport,
@@ -65,7 +66,7 @@ namespace BalkenBlick.Services
         public async Task<AttemptEntity> AddAttemptAsync(int athleteId)
         {
             using var context = _eventDbFactory.CreateDbContext();
-            
+
             var athlete = await context.Athletes
                 .SingleOrDefaultAsync(a => a.Id == athleteId)
                 ?? throw new InvalidOperationException(
@@ -73,7 +74,8 @@ namespace BalkenBlick.Services
 
             FrameModel currentlyDisplayedFrame = await _displayService.GetCurrentFrameModelAsync() ?? throw new Exception("No Frame currently Displayed!");
 
-            var attemptEntity = new AttemptEntity {
+            var attemptEntity = new AttemptEntity
+            {
                 AthleteEntityId = athleteId,
                 AttemptNumber = athlete.Attempts.Count + 1,
                 Timestamp = currentlyDisplayedFrame.Timestamp ?? throw new Exception("Now Timestamp for current frame!"),
@@ -96,6 +98,17 @@ namespace BalkenBlick.Services
             context.Attempts.Remove(attemptEntityToDelete);
 
             await context.SaveChangesAsync();
+        }
+
+        public async Task JumpToAttemptAsync(int attemptId)
+        {
+            using var context = _eventDbFactory.CreateDbContext();
+            var attemptEntity = await context.Attempts
+                .AsNoTracking()
+                .SingleOrDefaultAsync(a => a.Id == attemptId)
+                ?? throw new InvalidOperationException($"Attempt mit ID {attemptId} wurde nicht gefunden.");
+            
+            await _displayService.SelectFrameForDisplayAsync(attemptEntity.FrameNumber, CancellationToken.None);
         }
     }
 }

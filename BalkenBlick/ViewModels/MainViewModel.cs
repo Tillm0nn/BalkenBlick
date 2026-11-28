@@ -67,11 +67,15 @@ public partial class MainViewModel : ViewModelBase
         _dialogService = dialogService;
         _cameraSelectorVmFactory = cameraSelectorViewModelFactory;
         _cameraSettingsVmFactory = cameraSettingsViewModelFactory;
+
+        _eventService.CurrentEventChanged += OnCurrentEventChanged;
     }
 
     //Event Logik
-    void OnEventCurrentEventChanged(object? sender, EventArgs e)
+    void OnCurrentEventChanged(object? sender, EventArgs e)
     {
+        CameraVm.IsPreview = false;
+
         if (_eventService.HasEventContext)
         {
             _logService.LogAsync($"Current Event changed to: {_eventService.CurrentEvent?.EventName}");
