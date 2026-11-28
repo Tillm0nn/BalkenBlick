@@ -34,9 +34,37 @@
         </Style>
     </Window.Styles>
 
+    <!-- Für MacOS, wenn nicht utnerstütz wird ignoeriert, auf MAC wird MainMenu über Code Behind ausgebleendet-->
+    <NativeMenu.Menu>
+        <NativeMenu>
+            <NativeMenuItem Header="Event">
+                <NativeMenu>
+                    <NativeMenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
+                    <NativeMenuItem Header="Öffnen"
+                          Command="{Binding EventSettingsVm.OpenEventCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                    <NativeMenuItem Header="Verzeichnis wählen..."
+                          Command="{Binding EventSettingsVm.ChooseDirectoryCommand}"
+                          IsEnabled="{Binding !EventSettingsVm.HasEventContext}"/>
+                    <NativeMenuItem Header="Schließen" Command="{Binding EventSettingsVm.ExitEventCommand}" />
+                </NativeMenu>
+            </NativeMenuItem>
+            <NativeMenuItem Header="Kamera">
+                <NativeMenu>
+                    <NativeMenuItem Header="Kamera auswählen..."
+                          Command="{Binding OpenCameraSelectorCommand}"/>
+                    <NativeMenuItem Header="Kamera Einstellungen..."
+                          Command="{Binding OpenCameraSettingsCommand}"
+                          IsEnabled="{Binding CameraVm.IsActiveCamera}"/>
+                </NativeMenu>
+            </NativeMenuItem>
+        </NativeMenu>
+    </NativeMenu.Menu>
+
+
     <DockPanel>
         <!-- Menüleiste oben -->
-        <Menu DockPanel.Dock="Top" Background="LightGray">
+        <Menu DockPanel.Dock="Top" Background="LightGray" x:Name="MainMenu">
             <MenuItem Header="Event">
                 <MenuItem Header="Neu" Command="{Binding EventSettingsVm.NewEventCommand}" />
                 <MenuItem Header="Öffnen"

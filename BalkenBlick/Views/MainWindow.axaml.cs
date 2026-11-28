@@ -24,6 +24,12 @@ public partial class MainWindow : Window
             }
         }, RoutingStrategies.Tunnel);
 
+        if (OperatingSystem.IsMacOS())
+        {
+            // Native Menüleiste verwenden
+            MainMenu.IsVisible = false;
+        }
+
         AddHandler(InputElement.KeyDownEvent, OnToggleButtonKeyDown, RoutingStrategies.Tunnel);
     }
 
