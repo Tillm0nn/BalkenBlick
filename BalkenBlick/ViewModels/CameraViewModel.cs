@@ -37,7 +37,7 @@ namespace BalkenBlick.ViewModels
 
         [ObservableProperty]
         private WriteableBitmap? _UiBitmap = EmbeddedImageHelper.LoadEmbeddedAsWriteableBitmap(
-            "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
+            "avares://BalkenBlick/Assets/BalkenBlick.png");
         [ObservableProperty]
         private bool _isPreview;
         [ObservableProperty]

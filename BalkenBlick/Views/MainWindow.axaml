@@ -87,7 +87,7 @@
         <!-- Application main, none attriube = fill -->
         <DockPanel>
             <Border DockPanel.Dock="Top" 
-                    Background="#FFE5E5" 
+                    Background="#ddddeb" 
                     Padding="8,4" 
                     Height="40">
         
@@ -142,9 +142,9 @@
 
                     <!-- 3. Rechtsbündige Elemente -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding CameraVm.TimelineMaximum}"/>
+                        <!--<TextBlock Text="{Binding CameraVm.TimelineMaximum}"/>-->
                         <TextBlock Text="{Binding CameraVm.ActiveCameraDisplay}"/>
-                        <TextBlock Text="{Binding EventSettingsVm.HasEventContext}"/>
+                        <!--<TextBlock Text="{Binding EventSettingsVm.HasEventContext}"/>-->
                         <TextBlock Text="{Binding EventSettingsVm.CurrentEventNameDisplay}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
                 </Grid>
@@ -245,10 +245,19 @@
                     </Grid>
 
                     <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
-                    <Image Source="{Binding CameraVm.UiBitmap}"
-                           Stretch="Uniform"
-                           PointerWheelChanged="OnImagePointerWheelChanged"/>
-                    
+                    <Grid>
+                        <!-- Das eigentliche Kamerabild (Füllt den restlichen Platz) -->
+                        <Image Source="{Binding CameraVm.UiBitmap}"
+                                Stretch="Uniform"
+                                PointerWheelChanged="OnImagePointerWheelChanged" />
+
+                        <!-- Vertikale 1-Pixel-Linie exakt in der Mitte -->
+                        <Border Width="1"
+                                Background="Red"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Stretch"
+                                IsHitTestVisible="False" />
+                    </Grid>
                 </DockPanel>
             </Border>
         </DockPanel>
