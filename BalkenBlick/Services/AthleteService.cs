@@ -17,6 +17,7 @@ namespace BalkenBlick.Services
         private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
         private readonly IAttemptExport _attemptExport;
         private readonly IDisplayService _displayService;
+        public event EventHandler<int>? JumpToAttempt;
 
         public AthleteService(
             IDbContextFactory<EventDbContext> eventDbFactory,
@@ -107,8 +108,8 @@ namespace BalkenBlick.Services
                 .AsNoTracking()
                 .SingleOrDefaultAsync(a => a.Id == attemptId)
                 ?? throw new InvalidOperationException($"Attempt mit ID {attemptId} wurde nicht gefunden.");
-            
-            await _displayService.SelectFrameForDisplayAsync(attemptEntity.FrameNumber, CancellationToken.None);
+
+            JumpToAttempt?.Invoke(this, attemptEntity.FrameNumber);
         }
     }
 }

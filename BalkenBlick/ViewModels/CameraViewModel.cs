@@ -23,6 +23,7 @@ namespace BalkenBlick.ViewModels
         private readonly ICameraService _cameraService;
         private readonly IEventService _eventService;
         private readonly IFrameCaptureService _frameCaptureService;
+        private readonly IAthleteService _athleteService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -72,17 +73,20 @@ namespace BalkenBlick.ViewModels
             IDisplayService displayService,
             ICameraService cameraService,
             IEventService eventService,
-            IFrameCaptureService frameCaptureService)
+            IFrameCaptureService frameCaptureService,
+            IAthleteService athleteService)
         {
             _framePipelineService = framePipelineService;
             _displayService = displayService;
             _cameraService = cameraService;
             _eventService = eventService;
             _frameCaptureService = frameCaptureService;
+            _athleteService = athleteService;
 
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
             _cameraService.CameraChanged += _cameraService_CameraChanged;
             _eventService.FrameNumberLoaded += OnFrameStateLoaded;
+            _athleteService.JumpToAttempt += OnJumpToAttempt;
         }
     
         partial void OnIsPreviewChanged(bool value)
@@ -148,6 +152,24 @@ namespace BalkenBlick.ViewModels
                     return;
                 }
                 TimelineMaximum = e;
+                CurrentTimelinePosition = e;
+            });
+        }
+
+        private void OnJumpToAttempt(object? sender, int e)
+        {
+            IsFollowTail = false;
+
+            var requestId = ++_nextTimelineRequestId;
+            Interlocked.Exchange(ref _activeTimelineRequestId, requestId);
+            CancelPendingTimelineLoad(requestId);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_disposed || requestId != Interlocked.Read(ref _activeTimelineRequestId))
+                {
+                    return;
+                }
                 CurrentTimelinePosition = e;
             });
         }

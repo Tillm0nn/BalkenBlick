@@ -118,6 +118,7 @@
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="EventSettingsVm.HasEventContext" />
                                     <Binding Path="CameraVm.IsRecordingTransitioning" Converter="{x:Static BoolConverters.Not}" />
+                                    <Binding Path="CameraVm.IsActiveCamera" />
                                 </MultiBinding>
                             </ToggleButton.IsEnabled>
                         </ToggleButton>
@@ -196,16 +197,15 @@
                             <TextBlock DockPanel.Dock="Top" Text="Versuche" FontWeight="Bold" Margin="0,0,0,4" />
                             
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
-                                <Button Content="Löschen" Classes="Bordered"
-                                        HorizontalAlignment="Left"
-                                        Margin="0,4,0,0"
+                                <Button Content="Löschen"
                                         Command="{Binding AthleteVm.DeleteSelectedAttemptCommand}"
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
-                                    />
-                                <Button Content="Zu Versuch springen..."
-                                        Command="{Binding AthleteVm.JumpToAttempt}"
                                         Classes="Bordered"
+                                    />
+                                <Button Content="Versuch anzeigen"
+                                        Command="{Binding AthleteVm.JumpToAttempt}"
                                         IsEnabled="{Binding EventSettingsVm.HasEventContext}"
+                                        Classes="Bordered"
                                         />  
                             </StackPanel>
                             <DataGrid x:Name="AttemptsGrid"

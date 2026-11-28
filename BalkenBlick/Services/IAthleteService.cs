@@ -8,6 +8,7 @@ namespace BalkenBlick.Services
 {
     public interface IAthleteService
     {
+        event EventHandler<int>? JumpToAttempt;
         Task<List<AthleteEntity>> GetAllAthletesAsync();
         Task<AthleteEntity> AddAthleteAsync(AthleteEntity athleteEntity);
         Task<AthleteEntity> EditAthleteAsync(AthleteEntity athleteEntity);
