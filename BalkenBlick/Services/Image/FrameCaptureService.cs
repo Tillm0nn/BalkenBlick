@@ -35,6 +35,7 @@ namespace BalkenBlick.Services.Camera
         private readonly IFrameModelPoolService _frameModelPoolService;
         private readonly ICameraService _cameraService;
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
+        private readonly ChannelWriter<FrameModel> _frameChannelWriterCaptureToDisplay;
 
         private CancellationTokenSource? _cts;
         private Task? _loopTask;
@@ -48,10 +49,12 @@ namespace BalkenBlick.Services.Camera
         public FrameCaptureService(
             IFrameModelPoolService frameModelPoolService,
             ICameraService cameraService,
-            [FromKeyedServices("CaptureToMotion")]ChannelWriter<FrameModel> frameChannelWriter)
+            [FromKeyedServices("CaptureToMotion")]ChannelWriter<FrameModel> frameChannelWriter,
+            [FromKeyedServices("CaptureToDisplay")]ChannelWriter<FrameModel> frameChannelWriterCaptureToDisplay)
         {
             _frameModelPoolService = frameModelPoolService;
             _frameChannelWriter = frameChannelWriter;
+            _frameChannelWriterCaptureToDisplay = frameChannelWriterCaptureToDisplay;
             _cameraService = cameraService;
 
             _cameraService.CameraChanged += OnCameraChanged;
@@ -314,9 +317,7 @@ namespace BalkenBlick.Services.Camera
                 }
                 else if (mode == CaptureMode.Preview)
                 {
-                    //Hier in PreviewPipelIne schreiben TODO
-                    //Temoorär wird einfahc das Model zurückggegebn
-                    _frameModelPoolService.ReturnFrameModel(frameModel);
+                    await _frameChannelWriterCaptureToDisplay.WriteAsync(frameModel, token).ConfigureAwait(false);
                 }
                 else throw new Exception("Capture Loop Modus nicht korrekt.");
 

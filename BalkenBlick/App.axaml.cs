@@ -61,6 +61,30 @@ public partial class App : Application
             sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Writer);
         collection.AddKeyedSingleton<ChannelReader<FrameModel>>("CaptureToMotion", (sp, key) =>
             sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToMotion").Reader);
+        
+        //Channel von CaptureToDisplayService zu DisplayService
+        collection.AddKeyedSingleton<Channel<FrameModel>>("CaptureToDisplay", (sp, key) =>
+            {
+                var poolService = sp.GetRequiredService<IFrameModelPoolService>();
+
+                return Channel.CreateBounded<FrameModel>(
+                new BoundedChannelOptions(1)
+                {
+                    FullMode = BoundedChannelFullMode.DropOldest,
+                    SingleWriter = true,
+                    SingleReader = true
+                },
+                itemDropped: droppedFrame =>
+                {
+                    poolService.ReturnFrameModel(droppedFrame);
+                });
+            });
+        collection.AddKeyedSingleton<ChannelWriter<FrameModel>>("CaptureToDisplay", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToDisplay").Writer);
+        collection.AddKeyedSingleton<ChannelReader<FrameModel>>("CaptureToDisplay", (sp, key) =>
+            sp.GetRequiredKeyedService<Channel<FrameModel>>("CaptureToDisplay").Reader);
+
+
         collection.AddSingleton<IFrameMotionDetectionService, FrameMotionDetectionService>();
         //Channel von FrameMotionDetectionService zu FrameIndexingService
         collection.AddKeyedSingleton<Channel<FrameModel>>("MotionToIndexing", (sp, key) =>
