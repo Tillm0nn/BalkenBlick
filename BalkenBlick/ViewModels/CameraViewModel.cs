@@ -21,6 +21,7 @@ namespace BalkenBlick.ViewModels
         private readonly IDisplayService _displayService;
         private readonly ICameraService _cameraService;
         private readonly IEventService _eventService;
+        private readonly IFrameCaptureService _frameCaptureService;
 
         // Schutz-Flag, um Schleifen beim automatischen Verschieben des Sliders zu verhindern
         private bool _isProgrammaticChange = false;
@@ -34,6 +35,8 @@ namespace BalkenBlick.ViewModels
         [ObservableProperty]
         private WriteableBitmap? _UiBitmap = EmbeddedImageHelper.LoadEmbeddedAsWriteableBitmap(
             "avares://BalkenBlick/Assets/BalkenBlickAmWeitsprungbrettAI.png");
+        [ObservableProperty]
+        private bool _isPreview;
         [ObservableProperty]
         private bool _isRecording;
         [ObservableProperty]
@@ -62,18 +65,27 @@ namespace BalkenBlick.ViewModels
             IFramePipelineSerivce framePipelineService,
             IDisplayService displayService,
             ICameraService cameraService,
-            IEventService eventService)
+            IEventService eventService,
+            IFrameCaptureService frameCaptureService)
         {
             _framePipelineService = framePipelineService;
             _displayService = displayService;
             _cameraService = cameraService;
             _eventService = eventService;
+            _frameCaptureService = frameCaptureService;
 
             _displayService.UiUpdateEvent += _displayService_UiUpdateEvent;
             _cameraService.CameraChanged += _cameraService_CameraChanged;
             _eventService.FrameNumberLoaded += OnFrameStateLoaded;
         }
-
+    
+        partial void OnIsPreviewChanged(bool value)
+        {
+            if(value) _frameCaptureService.StartAsync(CaptureMode.Preview);
+            else _frameCaptureService.StopAsync();
+            
+            _ = _displayService.SetPreview(value);
+        }
         private void OnFrameStateLoaded(object? sender, int e)
         {
             var requestId = ++_nextTimelineRequestId;
@@ -116,7 +128,6 @@ namespace BalkenBlick.ViewModels
                 _ = SetRecordingAsync(value);
             }
         }
-
         private async Task SetRecordingAsync(bool shouldRecord)
         {
             IsRecordingTransitioning = true;

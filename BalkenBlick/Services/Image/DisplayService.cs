@@ -33,10 +33,10 @@ public interface IDisplayService : IDisposable
 {
     event EventHandler<UiUpdateModel>? UiUpdateEvent;
     bool IsLive { get; set; }
-    bool IsPreview { get; set; }
 
     Task StartAsync();
     Task StopAsync();
+    Task SetPreview(bool isPreviewRequested);
     Task SelectFrameForDisplayAsync(int frameNumber, CancellationToken cancellationToken);
     Task<FrameModel?> GetCurrentFrameModelAsync();
 }
@@ -49,6 +49,8 @@ public class DisplayService : IDisplayService
     private readonly ChannelReader<FrameModel> _frameChannelReaderCaptureToDisplay;
     private CancellationTokenSource? _cts;
     private Task? _loop;
+    private CancellationTokenSource? _ctsPreview;
+    private Task? _loopPreview;
     private bool _disposed;
     private readonly object _currentFrameLock = new();
     private FrameModel? _currentFrameModel;
@@ -67,22 +69,6 @@ public class DisplayService : IDisplayService
 
                 _isLive = value;
                 _timelineSelectionId++;
-            }
-        }
-    }
-
-    private volatile bool _isPreview;
-    public bool IsPreview
-    {
-        get => _isPreview;
-        set
-        {
-            lock(_currentFrameLock)
-            {
-                if (_isPreview == value)
-                    return;
-                
-                _isPreview = value;
             }
         }
     }
@@ -319,31 +305,76 @@ public class DisplayService : IDisplayService
             }
         }
     }
+    public async Task SetPreview(bool isPreviewRequested)
+    {
+        Debug.WriteLine($"Requested Preview: {isPreviewRequested}");
 
-    private async Task PreviewFramesLoop(CancellationToken cancellationToken)
+        if (isPreviewRequested)
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(DisplayService));
+
+            if (_cts != null)
+                return;
+
+            _ctsPreview = new CancellationTokenSource();
+
+            _loopPreview = Task.Run(
+                () => PreviewFramesLoopAsync(_ctsPreview.Token),
+                _ctsPreview.Token);
+
+            return;
+        }
+        else
+        {
+            if (_ctsPreview == null)
+                return;
+
+            var ctsPre = _ctsPreview;
+            var loopPre = _loopPreview;
+
+            _ctsPreview = null;
+            _loopPreview = null;
+
+            ctsPre.Cancel();
+
+            try
+            {
+                if (loopPre != null)
+                    await loopPre;
+            }
+            catch (OperationCanceledException)
+            {
+                // Reguläres Beenden bei Abbruch
+            }
+            finally
+            {
+                ctsPre.Dispose();
+
+                while (_frameChannelReaderCaptureToDisplay.TryRead(out var pendingFrame))
+                {
+                    _frameModelPoolService.ReturnFrameModel(pendingFrame);
+                }
+            }
+        }
+    }
+    private async Task PreviewFramesLoopAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1.0 / 30.0));
 
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            if (!_liveFramesFromIndexingChannelReader.TryRead(out var frame))
+            if (!_frameChannelReaderCaptureToDisplay.TryRead(out var frame))
                 continue;
             WriteableBitmap? bitmap = null;
             FrameModel? previousFrame = null;
             try
             {
-                bool shouldCreateBitmap;
-                lock (_currentFrameLock)
-                    shouldCreateBitmap = _isPreview;
+                bitmap = MatToWriteableBitmap(frame.Mat);
 
-                if (shouldCreateBitmap)
-                    bitmap = MatToWriteableBitmap(frame.Mat);
-
-                bool isDisplayedFrame;
                 lock (_currentFrameLock)
                 {
-                    isDisplayedFrame = _isPreview && bitmap is not null;
-                    if (isDisplayedFrame)
+                    if (bitmap is not null)
                     {
                         frame.AddRef();
                         previousFrame = _currentFrameModel;
@@ -351,17 +382,11 @@ public class DisplayService : IDisplayService
                     }
                 }
 
-                if (!isDisplayedFrame)
-                {
-                    bitmap?.Dispose();
-                    bitmap = null;
-                }
-
                 var update = new UiUpdateModel
                 {
-                    Timestamp = null,
                     UiBitmap = bitmap
                 };
+
                 bitmap = null;
 
                 if (previousFrame is not null)
@@ -381,7 +406,6 @@ public class DisplayService : IDisplayService
             }
         }
     }
-
     private void PublishUiUpdate(UiUpdateModel update)
     {
         var handler = UiUpdateEvent;
