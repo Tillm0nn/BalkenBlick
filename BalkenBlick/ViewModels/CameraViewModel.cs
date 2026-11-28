@@ -276,7 +276,7 @@ namespace BalkenBlick.ViewModels
                     }
                 }
 
-                if (e.UiBitmap is null || (!e.IsTimelineSelection && !IsFollowTail))
+                if (e.UiBitmap is null || (!e.IsTimelineSelection && !IsFollowTail && !IsPreview))
                 {
                     e.UiBitmap?.Dispose();
                     return;
