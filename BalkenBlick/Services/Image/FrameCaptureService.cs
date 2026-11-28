@@ -178,7 +178,7 @@ namespace BalkenBlick.Services.Camera
                         deviceModel.Codec[1],
                         deviceModel.Codec[2],
                         deviceModel.Codec[3]));
-                capture.Set(VideoCaptureProperties.Exposure, -8);
+                capture.Set(VideoCaptureProperties.Exposure, -7);
 
                 double actualWidth = capture.Get(VideoCaptureProperties.FrameWidth);
                 double actualHeight = capture.Get(VideoCaptureProperties.FrameHeight);
