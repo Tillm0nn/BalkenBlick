@@ -15,6 +15,8 @@ namespace BalkenBlick.ViewModels
         private readonly IAppSettingsService _appSettingsService;
         private readonly ILogService _logService;
 
+        private readonly Func<NewEventInputViewModel> _newEventInputVmFactory;
+
         public EventEntity? EventEntity => _eventService.CurrentEvent;  
 
         [ObservableProperty]
@@ -29,12 +31,14 @@ namespace BalkenBlick.ViewModels
             IEventService eventService,
             IAppSettingsService appSettingsService,
             IDialogService dialogService,
-            ILogService logService)
+            ILogService logService,
+            Func<NewEventInputViewModel> newEventInputVmFactory)
         {
             _eventService = eventService;
             _appSettingsService = appSettingsService;
             _dialogService = dialogService;
             _logService = logService;
+            _newEventInputVmFactory = newEventInputVmFactory;
 
             _eventService.CurrentEventChanged += OnCurrentEventChanged;
         }
@@ -70,7 +74,14 @@ namespace BalkenBlick.ViewModels
         [RelayCommand]
         private async Task NewEventAsync()
         {
-            var inputViewModel = new NewEventInputViewModel();
+            var popupViewModel = _newEventInputVmFactory();
+
+            await _dialogService.ShowDialogAsync(
+                popupViewModel,
+                bindClose: close => popupViewModel.CloseAction = close);
+            
+            
+            /*var inputViewModel = new NewEventInputViewModel();
             var inputWindow = new BalkenBlick.Views.EventInputWindow
             {
                 DataContext = inputViewModel
@@ -84,7 +95,7 @@ namespace BalkenBlick.ViewModels
             };
 
             inputViewModel.CloseAction = () => inputWindow.Close();
-            inputWindow.Show();
+            inputWindow.Show();*/
         }
 
         [RelayCommand]

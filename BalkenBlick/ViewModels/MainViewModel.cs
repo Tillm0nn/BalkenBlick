@@ -23,22 +23,19 @@ public partial class MainViewModel : ViewModelBase
     private readonly IAppSettingsService _appSettingsService;
     private readonly ILogService _logService;
     private readonly ICameraService _cameraService;
+    private readonly IDialogService _dialogService;
     //======================================================
-    // Athletenverwaltung ViewModel zum Binden an die UI über AthleteVm
+    //  ViewModel zum Binden an die UI
     //======================================================
     [ObservableProperty]
     private AthleteViewModel _athleteVm;
     [ObservableProperty]
     private CameraViewModel _cameraVm;
-    //======================================================
-    // Event / Event Settings ViewModel zum Binden an die UI über EventSettingsVm
-    //======================================================
     [ObservableProperty]
     private EventSettingsViewModel _eventSettingsVm;
-
-
-
-    private readonly IDialogService _dialogService;
+    //======================================================
+    // Factorys für PopUps
+    //======================================================
     private readonly Func<CameraSelectorViewModel> _cameraSelectorVmFactory;
     private readonly Func<CameraSettingsViewModel> _cameraSettingsVmFactory;
     //======================================================
@@ -71,7 +68,7 @@ public partial class MainViewModel : ViewModelBase
         _eventService.CurrentEventChanged += OnCurrentEventChanged;
     }
 
-    //Event Logik
+    //Event Change Logik
     void OnCurrentEventChanged(object? sender, EventArgs e)
     {
         CameraVm.IsPreview = false;

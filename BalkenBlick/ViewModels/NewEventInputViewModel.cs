@@ -1,15 +1,29 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Avalonia.Platform.Storage;
+using BalkenBlick.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace BalkenBlick.ViewModels
 {
     public partial class NewEventInputViewModel : ObservableObject
     {
+        private readonly IEventService _eventService;
+        
+        public Action? CloseAction { get; set; }
+        
         [ObservableProperty]
         private string _eventNameInput = "Neues Event";
+
+        public NewEventInputViewModel(
+            IEventService eventService
+        )
+        {
+            _eventService = eventService;
+        }
 
         // Sobald sich EventNameInput ändert, ungültige Zeichen entfernen
         partial void OnEventNameInputChanged(string value)
@@ -27,19 +41,17 @@ namespace BalkenBlick.ViewModels
             }
         }
 
-        public Action<string?>? EventCreatedAction { get; set; }
-        public Action? CloseAction { get; set; }
 
         [RelayCommand]
-        private void Ok()
+        private async Task Ok()
         {
-            EventCreatedAction?.Invoke(EventNameInput);
+            await _eventService.CreateNewEventAsync(EventNameInput);
+            CloseAction?.Invoke();
         }
 
         [RelayCommand]
         private void Cancel()
         {
-            EventCreatedAction?.Invoke(null);
             CloseAction?.Invoke();
         }
     }
