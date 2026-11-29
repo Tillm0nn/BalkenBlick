@@ -171,6 +171,9 @@ jobs:
 
               <key>NSHighResolutionCapable</key>
               <true/>
+
+              <key>NSCameraUsageDescription</key>
+              <string>BalkenBlick uses the camera to capture and analyze video frames.</string>
           </dict>
           </plist>
           EOF
