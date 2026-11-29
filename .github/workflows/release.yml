@@ -184,7 +184,25 @@ jobs:
 
           echo "Created ${APP_BUNDLE}"
 
-      # 9. macOS App Bundle als ZIP packen
+      # 9. macOS AppBundle adhoc signieren
+      - name: Sign macOS App Bundle
+        if: startsWith(matrix.target.os, 'macos')
+        shell: bash
+        run: |
+          set -e
+
+          codesign --force --deep --sign - \
+            --timestamp=none \
+            BalkenBlick.app
+
+          # Signatur überprüfen
+          codesign --verify --deep --strict --verbose=2 \
+            BalkenBlick.app
+
+          # Ressourcen-Signatur muss vorhanden sein
+          test -f BalkenBlick.app/Contents/_CodeSignature/CodeResources
+
+      # 10. macOS App Bundle als ZIP packen
       - name: Create ZIP (macOS)
         if: startsWith(matrix.target.os, 'macos')
         shell: bash
@@ -193,7 +211,7 @@ jobs:
             BalkenBlick.app \
             "${{ matrix.target.archive_name }}"
 
-      # 10. Release Assets hochladen
+      # 11. Release Assets hochladen
       - name: Upload Release Asset
         uses: softprops/action-gh-release@v2
         with:
