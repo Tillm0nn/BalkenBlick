@@ -6,8 +6,8 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="BalkenBlick.Views.EventInputWindow"
         x:DataType="vm:NewEventInputViewModel"
-        Title="EventInputWindow"
-        Width="300" Height="150"
+        Title="Neues Event erstellen..."
+        Width="350" Height="150"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
   <StackPanel Margin="20" Spacing="10">
@@ -16,7 +16,7 @@
         
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
             <Button Content="Abbrechen" Command="{Binding CancelCommand}" Width="80" />
-            <Button Content="OK" Command="{Binding OkCommand}" Width="80" IsDefault="True" />
+            <Button Content="Ok" Command="{Binding OkCommand}" Width="80" IsDefault="True" />
         </StackPanel>
     </StackPanel>
 </Window>

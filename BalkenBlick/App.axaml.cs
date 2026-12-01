@@ -166,11 +166,15 @@ public partial class App : Application
             var dialogService = new DialogService();
             dialogService.RegisterWindow<CameraSelectorViewModel, CameraSelectorWindow>();
             dialogService.RegisterWindow<CameraSettingsViewModel, CameraSettingsWindow>();
+            dialogService.RegisterWindow<NewEventInputViewModel, EventInputWindow>();
             return dialogService;
         });
 
-        collection.AddTransient<NewEventInputViewModel>();
         collection.AddTransient<EventSettingsViewModel>();
+        collection.AddTransient<NewEventInputViewModel>();
+        collection.AddTransient<Func<NewEventInputViewModel>>(sp =>
+            () => sp.GetRequiredService<NewEventInputViewModel>());
+            
         collection.AddTransient<MainViewModel>();
 
 

@@ -1,16 +1,17 @@
+
 name: Build and Publish Release
 
 on:
   push:
     tags:
-      - 'v*' # Startet automatisch bei Tags wie v1.0.0
-  workflow_dispatch: # Ermöglicht auch manuelles Starten über die GitHub-Webseite
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
   build:
     name: Build ${{ matrix.target.os }}
     runs-on: ${{ matrix.target.runner }}
-    
+
     permissions:
       contents: write
 
@@ -21,21 +22,24 @@ jobs:
             runner: windows-latest
             runtime: win-x64
             archive_name: BalkenBlick-Windows-x64.zip
+
           - os: linux
             runner: ubuntu-latest
             runtime: linux-x64
             archive_name: BalkenBlick-Linux-x64.tar.gz
+
           - os: macos-arm64
             runner: macos-latest
             runtime: osx-arm64
             archive_name: BalkenBlick-macOS-arm64.zip
+
           - os: macos-x64
             runner: macos-latest
             runtime: osx-x64
             archive_name: BalkenBlick-macOS-x64.zip
 
     steps:
-      # 1. Code aus dem Repository auschecken
+      # 1. Repository auschecken
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -45,33 +49,174 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # 3. Projekt kompilieren & publizieren (Sucht automatisch nach der .csproj)
+      # 3. ImageMagick für die macOS-Icon-Erstellung
+      - name: Install ImageMagick
+        if: startsWith(matrix.target.os, 'macos')
+        run: brew install imagemagick
+
+      # 4. Version bestimmen
+      - name: Determine Version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.${GITHUB_RUN_NUMBER}"
+          fi
+
+          echo "APP_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "BUILD_VERSION=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      # 5. Projekt kompilieren und publizieren
       - name: Publish App
         run: >
           dotnet publish BalkenBlick/BalkenBlick.csproj
-          -c Release 
-          -r ${{ matrix.target.runtime }} 
-          --self-contained true 
-          -p:PublishSingleFile=true 
+          -c Release
+          -r ${{ matrix.target.runtime }}
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:UseAppHost=true
           -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None
+          -p:DebugSymbols=false
           -o ./publish-output
 
-      # 4. Dateien für den Release packen (Windows)
+      # 6. Windows ZIP erstellen
       - name: Create ZIP (Windows)
         if: matrix.target.os == 'windows'
-        run: Compress-Archive -Path ./publish-output/* -DestinationPath ${{ matrix.target.archive_name }}
+        run: |
+          Compress-Archive `
+            -Path ./publish-output/* `
+            -DestinationPath "${{ matrix.target.archive_name }}"
 
-      # 5. Dateien für den Release packen (Linux)
+      # 7. Linux TAR.GZ erstellen
       - name: Create Tarball (Linux)
         if: matrix.target.os == 'linux'
-        run: tar -czvf ${{ matrix.target.archive_name }} -C ./publish-output .
+        run: |
+          tar -czvf "${{ matrix.target.archive_name }}" -C ./publish-output .
 
-      # 6. Dateien für den Release packen (macOS)
+      # 8. Vollständiges macOS App Bundle erstellen
+      - name: Create macOS App Bundle
+        if: startsWith(matrix.target.os, 'macos')
+        shell: bash
+        run: |
+          set -e
+
+          APP_NAME="BalkenBlick"
+          APP_BUNDLE="${APP_NAME}.app"
+          ICON_SOURCE="BalkenBlick/Assets/AppIcon.png"
+
+          # App-Bundle-Verzeichnisstruktur erstellen
+          mkdir -p "${APP_BUNDLE}/Contents/MacOS"
+          mkdir -p "${APP_BUNDLE}/Contents/Resources"
+
+          # Veröffentlichte Anwendung kopieren
+          cp -R ./publish-output/. "${APP_BUNDLE}/Contents/MacOS/"
+
+          # Iconset erstellen
+          mkdir -p AppIcon.iconset
+
+          # Alle benötigten macOS-Icongrößen generieren
+          for size in 16 32 128 256 512; do
+            magick "${ICON_SOURCE}" \
+              -filter point \
+              -resize "${size}x${size}" \
+              "AppIcon.iconset/icon_${size}x${size}.png"
+
+            double=$((size * 2))
+
+            magick "${ICON_SOURCE}" \
+              -filter point \
+              -resize "${double}x${double}" \
+              "AppIcon.iconset/icon_${size}x${size}@2x.png"
+          done
+
+          # ICNS erstellen
+          iconutil -c icns AppIcon.iconset \
+            -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
+
+          # Info.plist erstellen
+          cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+            "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>BalkenBlick</string>
+
+              <key>CFBundleIdentifier</key>
+              <string>de.tillmannhangleiter.balkenblick</string>
+
+              <key>CFBundleName</key>
+              <string>BalkenBlick</string>
+
+              <key>CFBundleDisplayName</key>
+              <string>BalkenBlick</string>
+
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+
+              <key>CFBundleIconFile</key>
+              <string>AppIcon</string>
+
+              <key>CFBundleVersion</key>
+              <string>${BUILD_VERSION}</string>
+
+              <key>CFBundleShortVersionString</key>
+              <string>${APP_VERSION}</string>
+
+              <key>LSMinimumSystemVersion</key>
+              <string>12.0</string>
+
+              <key>NSHighResolutionCapable</key>
+              <true/>
+
+              <key>NSCameraUsageDescription</key>
+              <string>BalkenBlick uses the camera to capture and analyze video frames.</string>
+          </dict>
+          </plist>
+          EOF
+
+          # PkgInfo hinzufügen
+          echo -n "APPL????" > "${APP_BUNDLE}/Contents/PkgInfo"
+
+          # Ausführbarkeit sicherstellen
+          chmod +x "${APP_BUNDLE}/Contents/MacOS/BalkenBlick"
+
+          # Info.plist validieren
+          plutil -lint "${APP_BUNDLE}/Contents/Info.plist"
+
+          echo "Created ${APP_BUNDLE}"
+
+      # 9. macOS AppBundle adhoc signieren
+      - name: Sign macOS App Bundle
+        if: startsWith(matrix.target.os, 'macos')
+        shell: bash
+        run: |
+          set -e
+
+          codesign --force --deep --sign - \
+            --timestamp=none \
+            BalkenBlick.app
+
+          # Signatur überprüfen
+          codesign --verify --deep --strict --verbose=2 \
+            BalkenBlick.app
+
+          # Ressourcen-Signatur muss vorhanden sein
+          test -f BalkenBlick.app/Contents/_CodeSignature/CodeResources
+
+      # 10. macOS App Bundle als ZIP packen
       - name: Create ZIP (macOS)
         if: startsWith(matrix.target.os, 'macos')
-        run: cd ./publish-output && zip -r ../${{ matrix.target.archive_name }} .
+        shell: bash
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            BalkenBlick.app \
+            "${{ matrix.target.archive_name }}"
 
-      # 7. Upload in den GitHub Release
+      # 11. Release Assets hochladen
       - name: Upload Release Asset
         uses: softprops/action-gh-release@v2
         with:
