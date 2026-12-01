@@ -1,4 +1,3 @@
 <Solution>
-  <Project Path="BalkenBlick.CameraDiagnostics/BalkenBlick.CameraDiagnostics.csproj" />
   <Project Path="BalkenBlick/BalkenBlick.csproj" />
 </Solution>
