@@ -20,7 +20,7 @@ namespace BalkenBlick.Services
         CameraDeviceModel? ActiveCamera { get; } // Property des Typs EventSettingsModel die öffentlich zugänglich ist.
         Task<IReadOnlyList<CameraDeviceModel>> GetAvailableCamerasAsync(CancellationToken cancellationToken = default);
         void SelectCamera(CameraDeviceModel camera);
-        void ChangeCameraSettings(int width, int height, double fps, string codec);
+        void ChangeCameraSettings(int width, int height, double fps, string codec, int exposure);
         event EventHandler? CameraChanged;
     }
     public class CameraService : ICameraService
@@ -79,7 +79,7 @@ namespace BalkenBlick.Services
                 return;
 
             ActiveCamera = camera;
-            Debug.WriteLine($"Kamera gewählt: [{camera.Index}] {camera.Name} ({camera.Width}x{camera.Height}, {camera.Fps}, {camera.Codec})");
+            Debug.WriteLine($"Kamera gewählt: [{camera.Index}]");
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -92,15 +92,13 @@ namespace BalkenBlick.Services
         /// <param name="height">The desired video frame height in pixels.</param>
         /// <param name="fps">The desired frame rate in frames per second.</param>
         /// <param name="codec">The desired video codec.</param>
-        public void ChangeCameraSettings(int width, int height, double fps, string codec)
+        /// <param name="exposure">The desired exposure setting.</param>
+        public void ChangeCameraSettings(int width, int height, double fps, string codec, int exposure)
         {
             if (ActiveCamera == null)
                 return;
-            ActiveCamera.Width = width;
-            ActiveCamera.Height = height;
-            ActiveCamera.Fps = fps;
-            ActiveCamera.Codec = codec;
-            Debug.WriteLine($"Kamera geändert: ({width}x{height}, {fps}, {codec})");
+            _appSettingsService.SetCameraSettingsAsync(width, height, fps, codec, exposure);
+            Debug.WriteLine($"Kamera geändert: ({width}x{height}, {fps}, {codec}, {exposure})");
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 

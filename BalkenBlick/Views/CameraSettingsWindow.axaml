@@ -23,7 +23,7 @@
         <StackPanel Grid.Row="1" Spacing="8" Margin="0,0,0,16">
             <TextBlock Text="Kamera" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource SystemAccentColor}" />
             
-            <Grid ColumnDefinitions="*,12,120">
+            <Grid ColumnDefinitions="*,12,120,120">
                 <!-- Auflösungs-Dropdown -->
                 <StackPanel Grid.Column="0" Spacing="4">
                     <TextBlock Text="Auflösung" FontSize="12" Opacity="0.8"/>
@@ -52,6 +52,16 @@
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
+                </StackPanel>
+				<!-- Exposure -->
+                <StackPanel Grid.Column="3" Spacing="4">
+                    <TextBlock Text="Exposure" FontSize="12" Opacity="0.8"/>
+                    <NumericUpDown Value="{Binding UiSettings.Exposure}"
+                                   Minimum="-14" Maximum="0"
+                                   PlaceholderText="0"
+                                   FormatString="0"
+                                   Height="32"
+                                   VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </StackPanel>

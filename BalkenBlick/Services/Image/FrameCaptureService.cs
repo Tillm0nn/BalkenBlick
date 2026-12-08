@@ -1,4 +1,5 @@
 ﻿using BalkenBlick.Models;
+using BalkenBlick.Services.Settings;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 using System;
@@ -32,6 +33,7 @@ namespace BalkenBlick.Services.Camera
 
     public class FrameCaptureService : IFrameCaptureService, IDisposable
     {
+        private readonly IAppSettingsService _appSettingsService;
         private readonly IFrameModelPoolService _frameModelPoolService;
         private readonly ICameraService _cameraService;
         private readonly ChannelWriter<FrameModel> _frameChannelWriter;
@@ -47,11 +49,13 @@ namespace BalkenBlick.Services.Camera
 
         private int CaptureNumber = 0;
         public FrameCaptureService(
+            IAppSettingsService appSettingsService,
             IFrameModelPoolService frameModelPoolService,
             ICameraService cameraService,
             [FromKeyedServices("CaptureToMotion")]ChannelWriter<FrameModel> frameChannelWriter,
             [FromKeyedServices("CaptureToDisplay")]ChannelWriter<FrameModel> frameChannelWriterCaptureToDisplay)
         {
+            _appSettingsService = appSettingsService;
             _frameModelPoolService = frameModelPoolService;
             _frameChannelWriter = frameChannelWriter;
             _frameChannelWriterCaptureToDisplay = frameChannelWriterCaptureToDisplay;
@@ -176,17 +180,17 @@ namespace BalkenBlick.Services.Camera
                         $"Kamera mit Index {deviceModel.Index} konnte nicht geöffnet werden.");
                 }
 
-                capture.Set(VideoCaptureProperties.FrameWidth, deviceModel.Width);
-                capture.Set(VideoCaptureProperties.FrameHeight, deviceModel.Height);
-                capture.Set(VideoCaptureProperties.Fps, deviceModel.Fps);
+                capture.Set(VideoCaptureProperties.FrameWidth, _appSettingsService.CurrentSettings.Width);
+                capture.Set(VideoCaptureProperties.FrameHeight, _appSettingsService.CurrentSettings.Height);
+                capture.Set(VideoCaptureProperties.Fps, _appSettingsService.CurrentSettings.Fps);
                 capture.Set(
                     VideoCaptureProperties.FourCC,
                     VideoWriter.FourCC(
-                        deviceModel.Codec[0],
-                        deviceModel.Codec[1],
-                        deviceModel.Codec[2],
-                        deviceModel.Codec[3]));
-                capture.Set(VideoCaptureProperties.Exposure, -7);
+                        _appSettingsService.CurrentSettings.Codec[0],
+                        _appSettingsService.CurrentSettings.Codec[1],
+                        _appSettingsService.CurrentSettings.Codec[2],
+                        _appSettingsService.CurrentSettings.Codec[3]));
+                capture.Set(VideoCaptureProperties.Exposure, _appSettingsService.CurrentSettings.Exposure);
 
                 double actualWidth = capture.Get(VideoCaptureProperties.FrameWidth);
                 double actualHeight = capture.Get(VideoCaptureProperties.FrameHeight);

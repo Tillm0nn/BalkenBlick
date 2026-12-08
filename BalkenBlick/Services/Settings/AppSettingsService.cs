@@ -97,6 +97,25 @@ namespace BalkenBlick.Services.Settings
             SettingsChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Sets the camera settings.
+        /// </summary>
+        /// <param name="width">The width of the camera frame.</param>
+        /// <param name="height">The height of the camera frame.</param>
+        /// <param name="fps">The frames per second of the camera.</param>
+        /// <param name="codec">The codec of the camera.</param>
+        /// <param name="exposure">The exposure value of the camera.</param>
+        public async Task SetCameraSettingsAsync(int width,int height, double fps, string codec, int exposure)
+        {
+            CurrentSettings.Width = width;
+            CurrentSettings.Height = height;
+            CurrentSettings.Fps = fps;
+            CurrentSettings.Codec = codec;
+            CurrentSettings.Exposure = exposure;
+            await SaveSettingsAsync();
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public async Task SaveSettingsAsync()
         {
             try

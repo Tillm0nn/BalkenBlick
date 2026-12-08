@@ -14,6 +14,11 @@ namespace BalkenBlick.Persistence
         //=====================
         //Kamera
         //=====================
+        public int Width { get; set; } = 640;
+        public int Height { get; set; } = 480;
+        public double Fps { get; set; } = 120;
+        public string Codec { get; set; } = "MJPG";
+        public int Exposure { get; set; } = -7;
 
         //Bewegungserkennungs Einstellungen
         public int MotionPixelThreshold { get; set; } = 1000 ; // Wie viele Pixel sich ändern müssen, damit es als Bewegung zählt Empfehlung 500 - 2.000

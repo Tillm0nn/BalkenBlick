@@ -70,14 +70,14 @@ public partial class CameraSettingsViewModel : ViewModelBase
         {
             // Vorbelegen mit den aktuellen Werten der Kamera
             SelectedResolution = AvailableResolutions
-                .FirstOrDefault(r => r.Width == CurrentCamera.Width && r.Height == CurrentCamera.Height)
+                .FirstOrDefault(r => r.Width == _appSettingsService.CurrentSettings.Width && r.Height == _appSettingsService.CurrentSettings.Height)
                 ?? AvailableResolutions.FirstOrDefault(r => r.Width == 640 && r.Height == 480);
 
-            SelectedFps = AvailableFpsOptions.Contains(CurrentCamera.Fps)
-                ? CurrentCamera.Fps
+            SelectedFps = AvailableFpsOptions.Contains(_appSettingsService.CurrentSettings.Fps)
+                ? _appSettingsService.CurrentSettings.Fps
                 : 120.0;
 
-            Codec = CurrentCamera.Codec;
+            Codec = _appSettingsService.CurrentSettings.Codec;
         }
     }
 
@@ -97,7 +97,8 @@ public partial class CameraSettingsViewModel : ViewModelBase
             SelectedResolution.Height,
             SelectedResolution.Width,
             SelectedFps,
-            Codec);
+            Codec,
+            UiSettings.Exposure);
 
         await _appSettingsService.SetMotionSettingsAsync(UiSettings.MotionPixelThreshold,
             UiSettings.MotionHistoryFramesCount,

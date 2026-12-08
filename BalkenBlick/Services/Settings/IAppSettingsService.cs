@@ -21,5 +21,7 @@ namespace BalkenBlick.Services.Settings
         Task SetPreAndPostRollFramesAsync(
             byte preRollFrames,
             byte postRollFrames);
+
+        Task SetCameraSettingsAsync(int width, int height, double fps, string codec, int exposure);
     }
 }
