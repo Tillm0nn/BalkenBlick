@@ -51,6 +51,7 @@ namespace BalkenBlick.ViewModels
         {
             if (_eventService.HasEventContext)
             {
+                _athleteService.CreateDbContext().GetAwaiter().GetResult();
                 LoadDataAsync().GetAwaiter().GetResult();
             }
             else

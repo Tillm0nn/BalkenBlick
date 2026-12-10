@@ -3,6 +3,7 @@ using BalkenBlick.Persistence;
 using BalkenBlick.Services.Camera;
 using BalkenBlick.Services.Settings;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -26,10 +27,12 @@ namespace BalkenBlick.Services
     }
     public class EventService : IEventService
     {
+        //private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
         private readonly IAppSettingsService _appSettingsService;
         private readonly ILogService _logService;
         private readonly IFrameIndexingService _frameIndexingService;
         private readonly Lazy<IFramePersistenceService> _framePersistenceService;
+        private readonly IDialogService _dialogService;
 
         public EventEntity? CurrentEvent { get; private set; }
         public bool HasEventContext { get; private set; } = false;
@@ -38,15 +41,20 @@ namespace BalkenBlick.Services
         public event EventHandler? EventClosed;
         public event EventHandler<int>? FrameNumberLoaded;
 
-        public EventService(IAppSettingsService appSettingsService,
+        public EventService(
+            //IDbContextFactory<EventDbContext> eventDbFactory,
+            IAppSettingsService appSettingsService,
             ILogService logService,
             IFrameIndexingService frameIndexingService,
-            Lazy<IFramePersistenceService> framePersistenceService)
+            Lazy<IFramePersistenceService> framePersistenceService,
+            IDialogService dialogService)
         {
+            //_eventDbFactory = eventDbFactory;
             _appSettingsService = appSettingsService;
             _logService = logService;
             _frameIndexingService = frameIndexingService;
             _framePersistenceService = framePersistenceService;
+            _dialogService = dialogService;
         }
 
         public async Task CreateNewEventAsync(string? eventName)
@@ -71,8 +79,6 @@ namespace BalkenBlick.Services
 
             HasEventContext = true;
 
-            //TODO Event in DB Speichern und laden
-
             await _logService.LogAsync($"New Event created: Name: {eventName}   Path: {eventPath}");
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -87,6 +93,14 @@ namespace BalkenBlick.Services
 
             var eventName = Path.GetFileName(eventPath);
 
+            //Check if expected Files are not in Dir.
+            if (!File.Exists(Path.Combine(eventPath, "event.db")) ||
+                !Directory.Exists(Path.Combine(eventPath, "Attempt-Export")))
+            {
+                await _dialogService.ShowMessageAsync("Ausgewähltes Verzeichnis ist kein Event Verzeichnis", "Fehler");
+                return;
+            }
+
             CurrentEvent = new EventEntity
             {
                 EventName = eventName,
@@ -95,7 +109,12 @@ namespace BalkenBlick.Services
 
             HasEventContext = true;
 
-            await LoadAndSetFrameNumberAsync(eventPath);
+            if (File.Exists(Path.Combine(eventPath, "frames.idx")) &&
+                File.Exists(Path.Combine(eventPath, "frames.bib")))
+            {
+                await LoadAndSetFrameNumberAsync(eventPath);
+            }
+            else Debug.WriteLine("No Frame Indexing Files found, skipping frame number loading.");
 
             await _logService.LogAsync($"Event loaded: Name: {eventName}   Path: {eventPath}");
             CurrentEventChanged?.Invoke(this, EventArgs.Empty);

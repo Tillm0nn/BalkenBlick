@@ -6,6 +6,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using MsBox.Avalonia;
+using MsBox.Avalonia.Enums;
+using BalkenBlick.Views;
 
 namespace BalkenBlick.Services
 {
@@ -14,6 +17,8 @@ namespace BalkenBlick.Services
         Task<string?> ShowFolderPickerAsync(string title = "Ordner auswählen");
         Task ShowDialogAsync<TViewModel>(TViewModel viewModel, Action<Action>? bindClose = null)
                 where TViewModel : class;
+        Task ShowMessageAsync(string message, string title = "Fehler");
+
     }
 
     public class DialogService : IDialogService
@@ -69,6 +74,15 @@ namespace BalkenBlick.Services
             bindClose?.Invoke(() => dialog.Close());
 
             await dialog.ShowDialog(owner);
+        }
+
+
+        public async Task ShowMessageAsync(string message, string title = "Fehler")
+        {
+            var box = MessageBoxManager
+                .GetMessageBoxStandard(title, message, ButtonEnum.Ok);
+
+            await box.ShowWindowDialogAsync((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow!);
         }
     }
 }

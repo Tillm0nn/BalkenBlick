@@ -6,6 +6,7 @@ using BalkenBlick.Models;
 using Microsoft.EntityFrameworkCore;
 using System.IO;
 using BalkenBlick.Services.Settings;
+using System.Diagnostics;
 
 namespace BalkenBlick.Persistence
 {
@@ -33,6 +34,7 @@ namespace BalkenBlick.Persistence
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             // Holt sich dynamisch den Pfad aus dem aktuellen Event-Kontext
+            Debug.WriteLine("OnConfiguration EventDbContext.cs called");
             var eventPath = _eventService.CurrentEvent?.EventPath;
             if (!string.IsNullOrEmpty(eventPath))
             {
