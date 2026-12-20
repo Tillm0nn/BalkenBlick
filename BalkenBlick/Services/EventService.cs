@@ -110,7 +110,7 @@ namespace BalkenBlick.Services
             HasEventContext = true;
 
             if (File.Exists(Path.Combine(eventPath, "frames.idx")) &&
-                File.Exists(Path.Combine(eventPath, "frames.bib")))
+                File.Exists(Path.Combine(eventPath, "frames.bin")))
             {
                 await LoadAndSetFrameNumberAsync(eventPath);
             }

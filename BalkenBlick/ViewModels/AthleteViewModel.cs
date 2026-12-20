@@ -47,12 +47,11 @@ namespace BalkenBlick.ViewModels
             _eventService.CurrentEventChanged += OnCurrentEventChanged;
         }
 
-        private void OnCurrentEventChanged(object? sender, EventArgs e)
+        private async void OnCurrentEventChanged(object? sender, EventArgs e)
         {
             if (_eventService.HasEventContext)
             {
-                _athleteService.CreateDbContext().GetAwaiter().GetResult();
-                LoadDataAsync().GetAwaiter().GetResult();
+                await LoadDataAsync();
             }
             else
             {

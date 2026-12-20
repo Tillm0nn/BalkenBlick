@@ -16,104 +16,113 @@ namespace BalkenBlick.Services
     public class AthleteService : IAthleteService
     {
         private readonly IDbContextFactory<EventDbContext> _eventDbFactory;
+        private readonly IEventService _eventService;
         private readonly IAttemptExport _attemptExport;
         private readonly IDisplayService _displayService;
-        public event EventHandler<int>? JumpToAttempt;
 
-        private EventDbContext? _context;
+        public event EventHandler<int>? JumpToAttempt;
 
         public AthleteService(
             IDbContextFactory<EventDbContext> eventDbFactory,
+            IEventService eventService,
             IAttemptExport attemptExport,
             IDisplayService displayService)
         {
             _eventDbFactory = eventDbFactory;
+            _eventService = eventService;
             _attemptExport = attemptExport;
             _displayService = displayService;
         }
 
-        public async Task CreateDbContext()
+        private async Task<EventDbContext> CreateContextAsync()
         {
-            Debug.WriteLine("Creating DbContext in AthleteService");
-            _context = _eventDbFactory.CreateDbContext();
+            if (!_eventService.HasEventContext)
+            {
+                throw new InvalidOperationException("Es ist kein Event geöffnet.");
+            }
+
+            return await _eventDbFactory.CreateDbContextAsync();
         }
 
         public async Task<List<AthleteEntity>> GetAllAthletesAsync()
         {
-            if(_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
-            return await _context.Athletes
+            await using var context = await CreateContextAsync();
+            return await context.Athletes
                 .Include(a => a.Attempts)
                 .ToListAsync();
         }
 
         public async Task<AthleteEntity> AddAthleteAsync(AthleteEntity athleteEntity)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
-            _context.Athletes.Add(athleteEntity);
-            await _context.SaveChangesAsync();
+            await using var context = await CreateContextAsync();
+            context.Athletes.Add(athleteEntity);
+            await context.SaveChangesAsync();
             return athleteEntity;
         }
 
         public async Task<AthleteEntity> EditAthleteAsync(AthleteEntity athleteEntity)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
-            _context.Athletes.Update(athleteEntity);
-            await _context.SaveChangesAsync();
+            await using var context = await CreateContextAsync();
+            context.Athletes.Update(athleteEntity);
+            await context.SaveChangesAsync();
             return athleteEntity;
         }
 
         public async Task DeleteAthleteAsync(int athleteId)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
+            await using var context = await CreateContextAsync();
             var athleteEntityToDelete = new AthleteEntity { Id = athleteId };
 
-            _context.Athletes.Attach(athleteEntityToDelete);
-            _context.Athletes.Remove(athleteEntityToDelete);
+            context.Athletes.Attach(athleteEntityToDelete);
+            context.Athletes.Remove(athleteEntityToDelete);
 
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
         public async Task<AttemptEntity> AddAttemptAsync(int athleteId)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
-
-            var athlete = await _context.Athletes
+            await using var context = await CreateContextAsync();
+            var athlete = await context.Athletes
+                .Include(a => a.Attempts)
                 .SingleOrDefaultAsync(a => a.Id == athleteId)
                 ?? throw new InvalidOperationException(
                     $"Athlete mit ID {athleteId} wurde nicht gefunden.");
 
-            FrameModel currentlyDisplayedFrame = await _displayService.GetCurrentFrameModelAsync() ?? throw new Exception("No Frame currently Displayed!");
+            FrameModel currentlyDisplayedFrame = await _displayService.GetCurrentFrameModelAsync()
+                ?? throw new InvalidOperationException("No Frame currently displayed.");
 
             var attemptEntity = new AttemptEntity
             {
                 AthleteEntityId = athleteId,
                 AttemptNumber = athlete.Attempts.Count + 1,
-                Timestamp = currentlyDisplayedFrame.Timestamp ?? throw new Exception("Now Timestamp for current frame!"),
-                FrameNumber = currentlyDisplayedFrame.Number ?? throw new Exception("No Frame Number for current frame!")
+                Timestamp = currentlyDisplayedFrame.Timestamp
+                    ?? throw new InvalidOperationException("Current frame has no timestamp."),
+                FrameNumber = currentlyDisplayedFrame.Number
+                    ?? throw new InvalidOperationException("Current frame has no frame number.")
             };
 
             await _attemptExport.ExportAttempt(attemptEntity, athlete);
 
-            _context.Attempts.Add(attemptEntity);
-            await _context.SaveChangesAsync();
+            context.Attempts.Add(attemptEntity);
+            await context.SaveChangesAsync();
             return attemptEntity;
         }
 
         public async Task DeleteAttemptAsync(int attemptId)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
+            await using var context = await CreateContextAsync();
             var attemptEntityToDelete = new AttemptEntity { Id = attemptId };
 
-            _context.Attempts.Attach(attemptEntityToDelete);
-            _context.Attempts.Remove(attemptEntityToDelete);
+            context.Attempts.Attach(attemptEntityToDelete);
+            context.Attempts.Remove(attemptEntityToDelete);
 
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
         public async Task JumpToAttemptAsync(int attemptId)
         {
-            if (_context is null) throw new Exception("DbContext not initialized. Call CreateDbContext() first.");
-            var attemptEntity = await _context.Attempts
+            await using var context = await CreateContextAsync();
+            var attemptEntity = await context.Attempts
                 .AsNoTracking()
                 .SingleOrDefaultAsync(a => a.Id == attemptId)
                 ?? throw new InvalidOperationException($"Attempt mit ID {attemptId} wurde nicht gefunden.");
